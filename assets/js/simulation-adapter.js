@@ -1,0 +1,1 @@
+export class SimulationAdapter { constructor({onLifecycle=()=>{}}={}){this.onLifecycle=onLifecycle;} async send({command,durationMs,source}){const result={ok:true,simulated:true,id_comando:command.id_comando,codigo:command.codigo,origen:source,entregado:false,duracion_ms:durationMs};this.onLifecycle(result);return result;} }

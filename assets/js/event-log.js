@@ -1,0 +1,2 @@
+export function sanitize(value) { return String(value ?? '').replace(/token=[^&\s]+/gi, 'token=[REDACTED]').slice(0, 500); }
+export class EventLog { constructor({list} = {}) { this.list = list; } add(level, message, details = null) { const time = new Date().toLocaleTimeString(); const text = details ? `${message} · ${sanitize(JSON.stringify(details))}` : message; const li = document.createElement('li'); li.textContent = `[${time}] ${level.toUpperCase()} ${text}`; this.list?.prepend(li); } clear() { if (this.list) this.list.replaceChildren(); } }

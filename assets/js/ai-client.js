@@ -1,0 +1,4 @@
+import {CONFIG} from './config.js';
+export class VoiceAiClient { constructor({baseUrl=CONFIG.voiceApiBaseUrl,token=()=>null,enabled=false}={}){this.baseUrl=baseUrl.replace(/\/$/,'');this.token=token;this.enabled=enabled;}
+  async interpret(audioBlob,provider,vehicleId){if(!this.enabled)throw new Error('El servicio auxiliar remoto está deshabilitado');const form=new FormData();form.append('audio',audioBlob,'voice.webm');form.append('provider',provider);form.append('vehicle_id',String(vehicleId));const headers={Accept:'application/json',Authorization:`Bearer ${this.token()}`};const response=await fetch(`${this.baseUrl}/voice/interpret`,{method:'POST',headers,body:form});const data=await response.json().catch(()=>({detail:'Respuesta no JSON'}));if(!response.ok)throw new Error(data.detail || `HTTP ${response.status}`);return data;}
+}

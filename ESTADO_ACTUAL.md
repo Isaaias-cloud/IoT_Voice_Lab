@@ -1,0 +1,37 @@
+# Estado actual — IoT Voice Lab
+
+Fecha de corte: 2026-12-07 (America/Mexico_City)
+
+## IA-01 — Diagnóstico y arquitectura
+
+**Completada parcialmente.** Se revisó en modo lectura el backend local de `Proyecto_carrito/python-apis`, los clientes de IoT Motion Lab y la documentación de IoT Vision Lab/Motion Lab. El workspace Voice Lab estaba vacío. El endpoint remoto `openapi.json` no pudo resolverse por DNS desde el entorno; por eso la validación de producción queda pendiente y las rutas verificadas se basan en el código fuente local.
+
+Contratos relevantes verificados localmente:
+
+- `POST /auth/login` → `access_token`, `refresh_token`, `token_type`, `expires_in`.
+- `POST /auth/refresh` y `POST /auth/logout`.
+- `GET /auth/me`, `GET /me/vehiculos`.
+- `GET /comandos/vehiculo/{id_vehiculo}`.
+- `GET /estado/vehiculo/{id_vehiculo}` y `GET /vehiculos/{id_vehiculo}/historial`.
+- `POST /vehiculos/{id_vehiculo}/comando` con `id_comando`, `conectado`, `origen`, `id_ejecucion` opcional.
+- WSS `/ws/vehiculo/{id_vehiculo}?token=ACCESS_TOKEN`.
+
+Documentación oficial consultada para la implementación: Google GenAI (`google-genai`, audio y structured output) y Groq Speech-to-Text/Structured Outputs. Los modelos y cuotas se mantienen configurables; no se afirma disponibilidad gratuita permanente.
+
+## IA-02 — Implementación local
+
+**Implementada.** Incluye frontend estático, servicio auxiliar FastAPI, adaptadores de proveedores, validación independiente, simulación, cliente REST/WSS y documentación.
+
+## IA-03 — Validación real y despliegue
+
+**PENDIENTE / NO REALIZADA.** Faltan claves configuradas por el usuario, DNS accesible, autorización para escrituras y autorización explícita para EC2/Caddy. No se conectó hardware.
+
+## IA-04 — Publicación y cierre
+
+**PENDIENTE.** No se creó remoto ni se hizo push a GitHub. GitHub Pages no fue activado.
+
+## Riesgos y limitaciones
+
+- `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.
+- El SDK de Gemini evoluciona; el adaptador usa `genai.Client`, `Part.from_bytes`, `generate_content` y salida JSON configurable, tal como solicita la práctica.
+- El WSS confirma publicación del evento, no ejecución física.

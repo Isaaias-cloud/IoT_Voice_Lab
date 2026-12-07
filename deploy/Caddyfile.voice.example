@@ -1,0 +1,7 @@
+# Insertar dentro del Caddyfile existente solo después de autorizar el despliegue.
+# No sustituye las rutas existentes ni el WebSocket principal.
+api-iot-26.duckdns.org {
+    handle /voice/interpret {
+        reverse_proxy 127.0.0.1:8001
+    }
+}
