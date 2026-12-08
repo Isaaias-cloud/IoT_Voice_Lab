@@ -17,13 +17,13 @@ def test_proposal_is_strict_and_forbids_extra_fields():
 
 
 def test_valid_proposal_resolves_and_normalizes_stop_duration():
-    result = validate_proposal({"valido": True, "transcripcion": "Detente", "codigo": 0, "duracion_ms": 1000}, catalog())
+    result = validate_proposal({"valido": True, "transcripcion": "Carrito, detente", "codigo": 0, "duracion_ms": 1000}, catalog())
     assert result.valido is True
     assert result.codigo == 0
     assert result.duracion_ms == 0
 
 
-@pytest.mark.parametrize("text", ["No avances", "Avanza y gira a la derecha", "Avanza, gira"])
+@pytest.mark.parametrize("text", ["Carrito, no avances", "Carrito, avanza y gira a la derecha", "Carrito, avanza, gira"])
 def test_negation_and_multiple_orders_are_rejected(text):
     result = validate_proposal({"valido": True, "transcripcion": text, "codigo": 1, "duracion_ms": 1000}, catalog())
     assert result.valido is False
@@ -32,5 +32,17 @@ def test_negation_and_multiple_orders_are_rejected(text):
 
 
 def test_blocked_or_unknown_code_is_rejected():
-    result = validate_proposal({"valido": True, "transcripcion": "Demo", "codigo": 7, "duracion_ms": 1000}, catalog())
+    result = validate_proposal({"valido": True, "transcripcion": "Carrito, demo", "codigo": 7, "duracion_ms": 1000}, catalog())
+    assert result.valido is False
+
+
+@pytest.mark.parametrize("text,code", [("Carrito, haz lo contrario de retroceder", 1), ("Carrito, deja de moverte", 0)])
+def test_wake_word_allows_semantic_opposites_and_stop(text, code):
+    result = validate_proposal({"valido": True, "transcripcion": text, "codigo": code, "duracion_ms": 1000}, catalog())
+    assert result.valido is True
+    assert result.codigo == code
+
+
+def test_without_wake_word_is_rejected_even_when_code_is_valid():
+    result = validate_proposal({"valido": True, "transcripcion": "Avanza", "codigo": 1, "duracion_ms": 1000}, catalog())
     assert result.valido is False

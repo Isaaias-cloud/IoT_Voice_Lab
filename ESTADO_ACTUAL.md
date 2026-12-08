@@ -22,6 +22,12 @@ Documentación oficial consultada para la implementación: Google GenAI (`google
 
 **Implementada.** Incluye frontend estático, servicio auxiliar FastAPI, adaptadores de proveedores, validación independiente, simulación, cliente REST/WSS y documentación.
 
+## IA-03 — Activación por voz e interpretación semántica
+
+**Implementada localmente y preparada para despliegue.** Se agregó `wake-word-manager.js`, palabra completa CARRITO, estados de escucha, fallback manual, entrada textual autenticada, relaciones semánticas, modalidad de confirmación manual y control directo opcional. El backend exige CARRITO y exactamente una modalidad de entrada.
+
+La detección del navegador puede depender de un servicio externo de SpeechRecognition; no se envía audio ambiental a Gemini/Groq. La compatibilidad real en Chrome Android/iOS y las pruebas con claves reales siguen pendientes.
+
 ## IA-03 — Validación real y despliegue
 
 **PENDIENTE / NO REALIZADA.** Faltan claves configuradas por el usuario, DNS accesible, autorización para escrituras y autorización explícita para EC2/Caddy. No se conectó hardware.

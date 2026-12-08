@@ -9,3 +9,7 @@
 | 2026-12-07 | Despliegue EC2/Caddy/tarea programada | NO AUTORIZADA | No realizado |
 | 2026-12-07 | Push GitHub / activación Pages | NO AUTORIZADA | No realizado |
 | 2026-12-07 | Conexión de hardware | PROHIBIDA | No realizada |
+| 2026-12-07 | Implementación local de wake word, control directo y entrada textual | AUTORIZADA por el prompt IA-03 | Cambios locales y mocks |
+| 2026-12-07 | Copia a EC2, instalación, tarea programada, Caddy o reload | PENDIENTE | No realizado |
+| 2026-12-07 | Publicación GitHub Pages / push remoto | PENDIENTE | No realizado |
+| 2026-12-07 | Escrituras REST/WSS remotas de IA-03 | PENDIENTE | No realizadas |

@@ -22,3 +22,11 @@ python -m pytest voice-api/tests
 ```
 
 No afirmar que Gemini, Groq, REST o WSS fueron probados en producción sin evidencia en `ESTADO_ACTUAL.md`.
+
+## IA-03
+
+- CARRITO es activación de palabra completa, no autorización.
+- No enviar escucha ambiental continua a Gemini/Groq.
+- La entrada al servicio auxiliar es exactamente audio o texto, nunca ambas.
+- El backend debe rechazar propuestas sin CARRITO, negaciones, múltiples órdenes o prompt injection.
+- El control directo requiere habilitación explícita, armado y simulación o prueba remota autorizada con hardware desconectado.

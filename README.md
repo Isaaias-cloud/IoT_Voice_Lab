@@ -43,3 +43,7 @@ Abrir `index.html` mediante un servidor estático. Para probar voz real se neces
 La auditoría local y la implementación están hechas. La API remota no resolvió DNS durante la auditoría, por lo que REST/WSS de producción, proveedores con claves reales, EC2 y GitHub Pages siguen pendientes y no deben presentarse como aprobados.
 
 Ver [ESTADO_ACTUAL.md](ESTADO_ACTUAL.md), [docs/inventario-api.md](docs/inventario-api.md) y [docs/pruebas.md](docs/pruebas.md).
+
+## IA-03
+
+La activación CARRITO y el control directo opcional están documentados en [docs/ia03-activacion-voz.md](docs/ia03-activacion-voz.md) y [docs/ia03-interpretacion-semantica.md](docs/ia03-interpretacion-semantica.md). El frontend ofrece SpeechRecognition del navegador cuando existe y grabación manual como fallback; el servidor exige la palabra de activación y exactamente una entrada (audio o texto). El paquete EC2 y sus comandos están en [docs/ia03-despliegue-ec2.md](docs/ia03-despliegue-ec2.md).

@@ -1,7 +1,11 @@
-# Insertar dentro del Caddyfile existente solo después de autorizar el despliegue.
-# No sustituye las rutas existentes ni el WebSocket principal.
-api-iot-26.duckdns.org {
-    handle /voice/interpret {
-        reverse_proxy 127.0.0.1:8001
-    }
+# Insertar dentro del bloque de sitio existente, después de revisar el Caddyfile real.
+# No reemplazar el archivo completo. El fallback actual del backend principal debe
+# permanecer después de esta regla y seguir apuntando a 127.0.0.1:8000.
+handle /voice/* {
+    reverse_proxy 127.0.0.1:8001
 }
+
+# Ejemplo conceptual del fallback ya existente; conservar sus headers, TLS y WSS:
+# handle {
+#     reverse_proxy 127.0.0.1:8000
+# }

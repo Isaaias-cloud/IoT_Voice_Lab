@@ -8,7 +8,7 @@ cd voice-api
 python -m pytest tests
 ```
 
-Cobertura mínima incluida: propuesta estricta, campos extra, negación, órdenes múltiples, códigos bloqueados, duración DETENER, firma de audio, audio vacío y tamaño máximo.
+Cobertura mínima incluida: propuesta estricta, campos extra, negación, órdenes múltiples, códigos bloqueados, duración DETENER, firma de audio, audio vacío y tamaño máximo; además CARRITO como palabra completa, pausa entre activación/instrucción, ausencia de activación, control directo simulado e invalidación de una confirmación tardía tras DETENER.
 
 ## Matriz funcional pendiente
 

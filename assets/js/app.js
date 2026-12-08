@@ -1,11 +1,213 @@
-import {CONFIG} from './config.js'; import {ApiClient} from './api-client.js'; import {AuthSession} from './auth-session.js'; import {VoiceAiClient} from './ai-client.js'; import {AudioManager} from './audio-manager.js'; import {AudioVisualizer} from './audio-visualizer.js'; import {EventLog} from './event-log.js'; import {createCatalog,simulatedCatalog} from './command-catalog.js'; import {SimulationAdapter} from './simulation-adapter.js'; import {CommandController} from './command-controller.js'; import {validateProposal} from './proposal-validator.js'; import {WsClient} from './ws-client.js';
-const $=id=>document.getElementById(id); const log=new EventLog({list:$('event-log')}); let localMode=false, remote=false, armed=false, deviceConnected=false, selectedVehicle=1, catalog=simulatedCatalog(1), controller, audio;
-const api=new ApiClient({token:()=>session.accessToken,enabled:false,onTrace:e=>{ $('rest-value').textContent=`${e.method} ${e.path} · HTTP ${e.status}`;log.add('info','REST',{path:e.path,status:e.status}); }}); const session=new AuthSession({api,onChange:()=>{}}); const ai=new VoiceAiClient({token:()=>session.accessToken,enabled:false}); const simulation=new SimulationAdapter({onLifecycle:r=>{ $('rest-value').textContent='Simulación local · sin escritura';log.add('info','Comando simulado',r); }}); const ws=new WsClient({vehicleId:selectedVehicle,token:()=>session.accessToken,onState:s=>{$('wss-status').textContent=s;},onEvent:e=>{$('event-value').textContent=e.event;$('delivery-value').textContent=e.estado_entrega||'—';log.add('info','Evento WSS',e);}});
-function showApp(label){$('auth-screen').classList.add('d-none');$('app-screen').classList.remove('d-none');$('user-label').textContent=label;$('vehicle-label').textContent=localMode?'Simulación local: no se envían comandos.':'Vehículo seleccionado: '+selectedVehicle;controller=new CommandController({api,simulation,catalog,vehicleId:selectedVehicle,getState:()=>({armed,remote,deviceConnected}),log});}
-async function remoteLogin(event){event.preventDefault();try{api.enabled=true;const profile=await session.login($('email').value,$('password').value);remote=false;ai.enabled=true;$('auth-status').textContent='Sesión iniciada';showApp(profile.nombre||profile.email);const vehicles=await api.vehicles();if(vehicles.length){selectedVehicle=Number(vehicles[0].id_vehiculo);catalog=createCatalog(await api.catalog(selectedVehicle),selectedVehicle);controller.setCatalog(catalog);$('vehicle-select').replaceChildren(...vehicles.map(v=>{const o=document.createElement('option');o.value=v.id_vehiculo;o.textContent=v.vehiculo_nombre||`Vehículo ${v.id_vehiculo}`;return o;}));}ws.vehicleId=selectedVehicle;}catch(error){api.enabled=false;$('auth-status').textContent=error.message;log.add('error','Inicio de sesión fallido');}}
-function localLogin(){localMode=true;remote=false;ai.enabled=false;$('api-status').textContent='Modo local';$('rds-status').textContent='No aplica';$('wss-status').textContent='No aplica';showApp('Modo local sin sesión remota');}
-async function finishRecording(state,blob){$('cancel-record-btn').disabled=true;if(state==='cancelled'){ $('recording-status').textContent='Grabación cancelada';return;}if(!blob||blob.size===0){$('recording-status').textContent='Grabación vacía';return;}if(blob.size>CONFIG.maxAudioBytes){$('recording-status').textContent='El audio supera 2 MiB';return;}if(localMode){$('recording-status').textContent='Modo local: usa transcripciones simuladas o configura el servicio auxiliar.';log.add('info','Audio capturado localmente',{bytes:blob.size});return;}try{$('recording-status').textContent='Procesando con IA…';$('ai-status').textContent='Procesando';const start=performance.now();const raw=await ai.interpret(blob,$('provider').value,selectedVehicle);const proposal=validateProposal(raw,catalog.list);$('proposal-json').textContent=JSON.stringify({...raw,...proposal},null,2);$('proposal-latency').textContent=`${Math.round(performance.now()-start)} ms`;$('transcript-value').textContent=proposal.transcripcion;$('confirm-btn').disabled=!proposal.valido;$('cancel-proposal-btn').disabled=false;$('ai-status').textContent=proposal.valido?'Disponible':'Rechazó propuesta';if(proposal.valido)controller.setProposal(proposal);log.add('info','Propuesta recibida',{provider:$('provider').value,codigo:proposal.codigo});}catch(error){$('ai-status').textContent='Error';$('recording-status').textContent=error.message;log.add('error','Interpretación fallida');}}
-async function confirm(){try{const result=await controller.confirm();$('rest-value').textContent=result.simulated?'Simulación local · sin escritura':'HTTP 201';$('confirm-btn').disabled=true;log.add('info','Confirmación completada',result);}catch(error){log.add('error',error.message);}}
-async function stop(){try{const result=await controller.stop();log.add('info','DETENER enviado',result);$('proposal-json').textContent='DETENER ejecutado como acción independiente.';}catch(error){log.add('error',error.message);}}
-audio=new AudioManager({visualizer:new AudioVisualizer($('waveform')),onTick:ms=>$('recording-timer').textContent=`00:${String(Math.min(8,Math.floor(ms/1000))).padStart(2,'0')}`,onState:(state,blob)=>{if(state==='recording'){$('recording-status').textContent='Grabando…';$('record-btn').textContent='Finalizar grabación';$('cancel-record-btn').disabled=false;}else{$('record-btn').textContent='🎙 Iniciar grabación';finishRecording(state,blob);}}});
-$('login-form').addEventListener('submit',remoteLogin);$('local-mode-btn').addEventListener('click',localLogin);$('record-btn').addEventListener('click',()=>audio.recorder?audio.stop():audio.start().catch(e=>{$('recording-status').textContent=e.message;log.add('error','No se pudo iniciar el micrófono');}));$('cancel-record-btn').addEventListener('click',()=>audio.cancel());$('confirm-btn').addEventListener('click',confirm);$('cancel-proposal-btn').addEventListener('click',()=>{controller.cancelProposal();$('confirm-btn').disabled=true;$('cancel-proposal-btn').disabled=true;$('proposal-json').textContent='Propuesta cancelada.';});$('stop-btn').addEventListener('click',stop);$('clear-log-btn').addEventListener('click',()=>log.clear());$('logout-btn').addEventListener('click',async()=>{ws.disconnect();await session.logout();location.reload();});$('remote-mode').addEventListener('change',e=>{remote=e.target.checked&&!localMode;api.enabled=!localMode;ai.enabled=!localMode;$('device-status').textContent=remote?'Dispositivo: se requiere verificación remota':'Dispositivo: no aplica en local';if(remote)ws.connect();else ws.disconnect();});$('arm-control').addEventListener('change',e=>{armed=e.target.checked;});$('provider').addEventListener('change',()=>log.add('info','Proveedor seleccionado',{provider:$('provider').value}));
+import { CONFIG } from './config.js';
+import { ApiClient } from './api-client.js';
+import { AuthSession } from './auth-session.js';
+import { VoiceAiClient } from './ai-client.js';
+import { AudioManager } from './audio-manager.js';
+import { AudioVisualizer } from './audio-visualizer.js';
+import { EventLog } from './event-log.js';
+import { createCatalog, simulatedCatalog } from './command-catalog.js';
+import { SimulationAdapter } from './simulation-adapter.js';
+import { CommandController } from './command-controller.js';
+import { validateProposal } from './proposal-validator.js';
+import { WakeWordManager, WAKE_STATES } from './wake-word-manager.js';
+import { WsClient } from './ws-client.js';
+
+const $ = id => document.getElementById(id);
+const log = new EventLog({ list: $('event-log') });
+let localMode = false;
+let remote = false;
+let armed = false;
+let deviceConnected = false;
+let selectedVehicle = 1;
+let catalog = simulatedCatalog(1);
+let controller;
+let audio;
+let wakeWord;
+let processingGeneration = 0;
+
+const api = new ApiClient({
+  token: () => session.accessToken,
+  enabled: false,
+  onTrace: event => {
+    $('rest-value').textContent = `${event.method} ${event.path} · HTTP ${event.status}`;
+    log.add('info', 'REST', { path: event.path, status: event.status });
+  },
+});
+const session = new AuthSession({ api, onChange: () => {} });
+const ai = new VoiceAiClient({ token: () => session.accessToken, enabled: false });
+const simulation = new SimulationAdapter({
+  onLifecycle: result => {
+    $('rest-value').textContent = 'Simulación local · sin escritura';
+    log.add('info', 'Comando lógico simulado', result);
+  },
+});
+const ws = new WsClient({
+  vehicleId: selectedVehicle,
+  token: () => session.accessToken,
+  onState: state => {
+    $('wss-status').textContent = state;
+    if (['error', 'disconnected'].includes(state)) { armed = false; $('arm-control').checked = false; }
+  },
+  onEvent: event => {
+    $('event-value').textContent = event.event;
+    $('delivery-value').textContent = event.estado_entrega || '—';
+    if (event.event === 'device_connected') { deviceConnected = true; armed = false; $('arm-control').checked = false; }
+    if (event.event === 'device_disconnected') deviceConnected = false;
+    log.add('info', 'Evento WSS', event);
+  },
+});
+
+function setWakeUi({ state, mode, reason } = {}) {
+  if (state) $('wake-state').textContent = `${state}${reason ? ` · ${reason}` : ''}`;
+  if (mode) $('wake-mode').textContent = mode === 'browser'
+    ? 'Detección: SpeechRecognition del navegador; puede usar un servicio externo del navegador.'
+    : 'Detección: grabación manual de una frase completa, validada por el servicio auxiliar.';
+  $('wake-btn').textContent = wakeWord?.enabled ? '⏹ Deshabilitar escucha' : '🎙 Habilitar escucha';
+}
+
+function showApp(label) {
+  $('auth-screen').classList.add('d-none');
+  $('app-screen').classList.remove('d-none');
+  $('user-label').textContent = label;
+  $('vehicle-label').textContent = localMode ? 'Simulación local: no se envían comandos.' : `Vehículo seleccionado: ${selectedVehicle}`;
+  controller = new CommandController({ api, simulation, catalog, vehicleId: selectedVehicle, getState: () => ({ armed, remote, deviceConnected }), log });
+  setWakeUi({ state: WAKE_STATES.DISABLED, mode: 'manual' });
+}
+
+async function loadVehicles() {
+  const vehicles = await api.vehicles();
+  if (!vehicles.length) throw new Error('La sesión no tiene vehículos autorizados.');
+  selectedVehicle = Number(vehicles[0].id_vehiculo);
+  catalog = createCatalog(await api.catalog(selectedVehicle), selectedVehicle);
+  controller.setCatalog(catalog);
+  $('vehicle-select').replaceChildren(...vehicles.map(vehicle => {
+    const option = document.createElement('option'); option.value = vehicle.id_vehiculo; option.textContent = vehicle.vehiculo_nombre || `Vehículo ${vehicle.id_vehiculo}`; return option;
+  }));
+  $('vehicle-select').value = String(selectedVehicle);
+  $('vehicle-label').textContent = `Vehículo seleccionado: ${selectedVehicle}`;
+  ws.setVehicle(selectedVehicle);
+}
+
+async function refreshDiagnostics() {
+  try { await api.health(); $('api-status').textContent = 'Disponible'; } catch { $('api-status').textContent = 'No disponible'; }
+  try { await api.healthDb(); $('rds-status').textContent = 'Conectado'; } catch { $('rds-status').textContent = 'No disponible'; }
+}
+
+async function remoteLogin(event) {
+  event.preventDefault();
+  try {
+    api.enabled = true;
+    const profile = await session.login($('email').value, $('password').value);
+    ai.enabled = true;
+    $('auth-status').textContent = 'Sesión iniciada';
+    showApp(profile.nombre || profile.email);
+    await loadVehicles();
+    await refreshDiagnostics();
+  } catch (error) {
+    api.enabled = false; ai.enabled = false; $('auth-status').textContent = error.message; log.add('error', 'Inicio de sesión fallido');
+  }
+}
+
+function localLogin() {
+  localMode = true; remote = false; ai.enabled = false;
+  $('api-status').textContent = 'Modo local'; $('rds-status').textContent = 'No aplica'; $('wss-status').textContent = 'No aplica';
+  $('vehicle-select').replaceChildren(Object.assign(document.createElement('option'), { value: '1', textContent: 'Excavadora IoT (simulada)' }));
+  showApp('Modo local sin sesión remota');
+}
+
+function displayProposal(raw, proposal, latency) {
+  $('proposal-json').textContent = JSON.stringify({ ...raw, ...proposal }, null, 2);
+  $('proposal-latency').textContent = `${latency} ms IA`;
+  $('transcript-value').textContent = proposal.transcripcion;
+  $('confirm-btn').disabled = !proposal.valido || $('command-mode').value !== 'manual';
+  $('cancel-proposal-btn').disabled = !proposal.valido;
+  $('ai-status').textContent = proposal.valido ? 'Disponible' : 'Rechazó propuesta';
+}
+
+async function handleProposal(raw, provider, sourceText, start, generation) {
+  if (generation !== processingGeneration) return;
+  const proposal = validateProposal(raw, catalog.list);
+  displayProposal(raw, proposal, Math.round(performance.now() - start));
+  if (!proposal.valido) { wakeWord.ready(); log.add('warn', 'Propuesta rechazada', { provider }); return; }
+  controller.setProposal(proposal); wakeWord.setProposalPending();
+  log.add('info', 'Propuesta semántica recibida', { provider, sourceText, codigo: proposal.codigo });
+  if ($('command-mode').value === 'direct') {
+    wakeWord.setExecuting(); $('recording-status').textContent = 'Control directo: enviando una sola propuesta…';
+    try {
+      const result = await controller.confirm();
+      if (generation !== processingGeneration) return;
+      $('rest-value').textContent = result.simulated ? 'Simulación local · sin escritura' : 'HTTP 201';
+      log.add('info', 'Control directo completado', result);
+    } catch (error) { log.add('error', error.message); }
+    wakeWord.ready();
+  }
+}
+
+async function processTextInstruction({ sourceText, provider }) {
+  const generation = ++processingGeneration;
+  wakeWord.setState(WAKE_STATES.PROCESSING);
+  $('recording-status').textContent = 'Interpretando con IA…'; $('ai-status').textContent = 'Procesando';
+  const start = performance.now();
+  try {
+    const raw = await ai.interpretText(sourceText, provider, selectedVehicle);
+    await handleProposal(raw, provider, sourceText, start, generation);
+  } catch (error) { if (generation === processingGeneration) { $('ai-status').textContent = 'Error'; $('recording-status').textContent = error.message; wakeWord.setState(WAKE_STATES.ERROR); log.add('error', 'Interpretación fallida'); } }
+}
+
+async function finishManualRecording(state, blob) {
+  $('cancel-record-btn').disabled = true; $('record-btn').textContent = 'Grabar frase completa';
+  if (state === 'cancelled') { $('recording-status').textContent = 'Grabación cancelada'; return; }
+  if (!blob || blob.size === 0) { $('recording-status').textContent = 'Grabación vacía'; return; }
+  if (blob.size > CONFIG.maxAudioBytes) { $('recording-status').textContent = 'El audio supera 2 MiB'; return; }
+  if (localMode) { $('recording-status').textContent = 'Modo local: no hay proveedor IA configurado en esta sesión.'; log.add('info', 'Audio capturado sin transmisión', { bytes: blob.size }); return; }
+  const generation = ++processingGeneration; wakeWord.setState(WAKE_STATES.PROCESSING); $('recording-status').textContent = 'Transcribiendo e interpretando con IA…'; $('ai-status').textContent = 'Procesando';
+  const start = performance.now();
+  try { const provider = $('provider').value; const raw = await ai.interpret(blob, provider, selectedVehicle); await handleProposal(raw, provider, '[audio completo]', start, generation); }
+  catch (error) { if (generation === processingGeneration) { $('ai-status').textContent = 'Error'; $('recording-status').textContent = error.message; wakeWord.setState(WAKE_STATES.ERROR); log.add('error', 'Interpretación de audio fallida'); } }
+}
+
+async function confirm() {
+  try { wakeWord.setExecuting(); const result = await controller.confirm(); $('rest-value').textContent = result.simulated ? 'Simulación local · sin escritura' : 'HTTP 201'; $('confirm-btn').disabled = true; wakeWord.ready(); log.add('info', 'Confirmación manual completada', result); }
+  catch (error) { wakeWord.setState(WAKE_STATES.ERROR); log.add('error', error.message); }
+}
+
+async function stop() {
+  processingGeneration += 1; wakeWord?.setState(WAKE_STATES.EXECUTING); controller.cancelProposal();
+  try { const result = await controller.stop(); $('proposal-json').textContent = 'DETENER ejecutado como acción independiente.'; $('confirm-btn').disabled = true; $('cancel-proposal-btn').disabled = true; log.add('info', 'DETENER enviado', result); }
+  catch (error) { log.add('error', error.message); }
+  if (wakeWord?.enabled) wakeWord.ready();
+}
+
+audio = new AudioManager({
+  visualizer: new AudioVisualizer($('waveform')),
+  onTick: milliseconds => { $('recording-timer').textContent = `00:${String(Math.min(8, Math.floor(milliseconds / 1000))).padStart(2, '0')}`; },
+  onState: (state, blob) => { if (state === 'recording') { $('recording-status').textContent = 'Grabando frase completa; incluye CARRITO…'; $('record-btn').textContent = 'Finalizar grabación'; $('cancel-record-btn').disabled = false; } else finishManualRecording(state, blob); },
+});
+
+wakeWord = new WakeWordManager({
+  onState: details => setWakeUi(details),
+  onTranscript: (text, interim) => { if (interim) $('recording-status').textContent = `Te escucho… ${text}`; },
+  onInfo: message => { $('recording-status').textContent = message; log.add('info', message); },
+  onError: error => log.add('warn', 'Reconocimiento de activación', { error }),
+  onInstruction: payload => processTextInstruction({ sourceText: `carrito ${payload.instruction}`, provider: $('provider').value }),
+});
+
+$('login-form').addEventListener('submit', remoteLogin);
+$('local-mode-btn').addEventListener('click', localLogin);
+$('wake-btn').addEventListener('click', () => { if (wakeWord.enabled) wakeWord.disable(); else wakeWord.enable(); });
+$('record-btn').addEventListener('click', () => {
+  if (wakeWord.enabled && wakeWord.mode === 'browser') { $('recording-status').textContent = 'La escucha del navegador ya está activa; no mezcles MediaRecorder con SpeechRecognition.'; return; }
+  if (audio.recorder) audio.stop(); else audio.start().catch(error => { $('recording-status').textContent = error.message; log.add('error', 'No se pudo iniciar el micrófono'); });
+});
+$('cancel-record-btn').addEventListener('click', () => audio.cancel());
+$('confirm-btn').addEventListener('click', confirm);
+$('cancel-proposal-btn').addEventListener('click', () => { processingGeneration += 1; controller.cancelProposal(); wakeWord.ready(); $('confirm-btn').disabled = true; $('cancel-proposal-btn').disabled = true; $('proposal-json').textContent = 'Propuesta cancelada.'; });
+$('stop-btn').addEventListener('click', stop);
+$('clear-log-btn').addEventListener('click', () => log.clear());
+$('logout-btn').addEventListener('click', async () => { wakeWord.disable(); ws.disconnect(); await session.logout(); location.reload(); });
+$('remote-mode').addEventListener('change', event => { remote = event.target.checked && !localMode; api.enabled = !localMode; ai.enabled = !localMode; $('device-status').textContent = remote ? 'Dispositivo: se requiere verificación remota' : 'Dispositivo: sin transporte remoto'; if (remote) ws.connect(); else ws.disconnect(); });
+$('arm-control').addEventListener('change', event => { armed = event.target.checked && !deviceConnected; if (deviceConnected) event.target.checked = false; });
+$('provider').addEventListener('change', () => log.add('info', 'Proveedor seleccionado', { provider: $('provider').value }));
+$('command-mode').addEventListener('change', event => { if (event.target.value === 'direct') log.add('warn', 'Control directo habilitado; requiere escucha explícita y armado.'); $('confirm-btn').disabled = event.target.value === 'direct' || !controller?.pending?.valido; });
+$('vehicle-select').addEventListener('change', async event => { if (localMode) return; try { selectedVehicle = Number(event.target.value); catalog = createCatalog(await api.catalog(selectedVehicle), selectedVehicle); controller.setCatalog(catalog); ws.setVehicle(selectedVehicle); $('vehicle-label').textContent = `Vehículo seleccionado: ${selectedVehicle}`; } catch (error) { log.add('error', 'No se pudo cambiar el vehículo', { error: error.message }); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && wakeWord.enabled) { wakeWord.disable(); $('recording-status').textContent = 'Escucha deshabilitada al ocultar la página.'; } });

@@ -8,4 +8,4 @@
 6. Probar `/docs` local con un JWT válido y un audio permitido.
 7. Revocar/rotar la clave desde AI Studio si se expone.
 
-El adaptador usa `google-genai`, `genai.Client`, `Part.from_bytes`, `generate_content`, `response_mime_type=application/json` y un esquema JSON. Si el SDK vigente cambia a otro flujo, actualizar el adaptador y documentar la versión probada.
+El adaptador usa `google-genai`, `genai.Client`, `Part.from_bytes`, `generate_content`, `response_mime_type=application/json` y un esquema JSON, como requiere esta práctica. La documentación oficial actual también muestra el flujo Interactions API; antes de producción se debe confirmar la versión instalada y ajustar el adaptador si `generate_content` deja de estar disponible.

@@ -14,6 +14,7 @@ class Settings(BaseModel):
     cors_origins: list[str] = Field(default_factory=lambda: ["https://isaaias-cloud.github.io"])
     max_audio_bytes: int = 2_097_152
     max_audio_seconds: int = 8
+    max_text_chars: int = 500
     provider_timeout_seconds: float = 30
     rate_limit_per_minute: int = 6
     max_concurrent_interpretations: int = 2
@@ -32,6 +33,7 @@ class Settings(BaseModel):
             cors_origins=[item.strip() for item in origins.split(",") if item.strip()],
             max_audio_bytes=int(os.getenv("MAX_AUDIO_BYTES", "2097152")),
             max_audio_seconds=int(os.getenv("MAX_AUDIO_SECONDS", "8")),
+            max_text_chars=int(os.getenv("MAX_TEXT_CHARS", "500")),
             provider_timeout_seconds=float(os.getenv("PROVIDER_TIMEOUT_SECONDS", "30")),
             rate_limit_per_minute=int(os.getenv("RATE_LIMIT_PER_MINUTE", "6")),
             max_concurrent_interpretations=int(os.getenv("MAX_CONCURRENT_INTERPRETATIONS", "2")),
