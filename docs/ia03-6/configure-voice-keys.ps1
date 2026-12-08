@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string] $EnvPath = 'C:\python-apis\.env'
@@ -8,9 +8,10 @@ $ErrorActionPreference = 'Stop'
 
 function Get-BroadAllowRules([string] $Path) {
     $acl = Get-Acl -LiteralPath $Path
+    $broadSids = @('S-1-1-0','S-1-5-11','S-1-5-32-545','S-1-5-32-546','S-1-5-7')
     @($acl.Access | Where-Object {
-        $_.AccessControlType -eq 'Allow' -and
-        $_.IdentityReference.Value -match '^(Everyone|BUILTIN\\Users|NT AUTHORITY\\Authenticated Users|BUILTIN\\Guests|NT AUTHORITY\\ANONYMOUS LOGON)$'
+        $sid = 'SID_UNRESOLVED'; try { $sid = $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$_.IdentityReference }
+        $_.AccessControlType -eq 'Allow' -and $broadSids -contains $sid
     })
 }
 

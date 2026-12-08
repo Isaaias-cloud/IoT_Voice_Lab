@@ -6,6 +6,8 @@ Fecha de corte: 2026-12-08 (America/Mexico_City)
 
 **Procedimientos preparados; ejecución detenida antes de producción.** No se accedió a EC2, RDS, Caddy ni `FastAPI_IoT`. No se instalaron dependencias, no se modificó `.env`, no se reinició ningún servicio y no se llamaron Gemini/Groq.
 
+La corrección IA-03.6.1 del diagnóstico está documentada en `docs/ia03-6-1-correccion-diagnostico-ec2.md`.
+
 El código funcional local y el paquete `deploy_voice_ia035` no fueron modificados en esta fase. Se agregaron únicamente documentación y scripts PowerShell bajo `docs/ia03-6/`.
 
 ## Scripts preparados
@@ -26,6 +28,7 @@ Comando previsto en EC2:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\diagnostics\diagnose-ec2-voice.ps1 `
   -BackendPath C:\python-apis `
   -PackagePath C:\deploy_voice_ia035 `
+  -PythonPath 'C:\Users\Administrator\AppData\Local\Programs\Python\Python314\python.exe' `
   -CaddyPath C:\caddy `
   -TaskName FastAPI_IoT
 ```

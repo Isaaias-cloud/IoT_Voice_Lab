@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string] $BackendPath = 'C:\python-apis',
@@ -11,11 +11,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-function Resolve-ExecutablePath([string] $Candidate) {
+function Resolve-SafePythonPath([string] $Candidate) {
     if ([string]::IsNullOrWhiteSpace($Candidate)) { return $null }
     $trimmed = $Candidate.Trim().Trim('"')
+    if ($trimmed -match '(?i)\.(bat|cmd|ps1)$') { return $null }
+    if ((Split-Path -Leaf $trimmed) -notmatch '(?i)^python(?:\d+(?:\.\d+)*)?\.exe$') { return $null }
     if (Test-Path -LiteralPath $trimmed -PathType Leaf) { return (Resolve-Path -LiteralPath $trimmed).Path }
-    try { return (Get-Command $trimmed -ErrorAction Stop).Source } catch { return $null }
+    return $null
 }
 
 function Write-Utf8([string] $Path, [string] $Content) {
@@ -24,9 +26,10 @@ function Write-Utf8([string] $Path, [string] $Content) {
 
 function Get-BroadAllowRules([string] $Path) {
     $acl = Get-Acl -LiteralPath $Path
+    $broadSids = @('S-1-1-0','S-1-5-11','S-1-5-32-545','S-1-5-32-546','S-1-5-7')
     @($acl.Access | Where-Object {
-        $_.AccessControlType -eq 'Allow' -and
-        $_.IdentityReference.Value -match '^(Everyone|BUILTIN\\Users|NT AUTHORITY\\Authenticated Users|BUILTIN\\Guests|NT AUTHORITY\\ANONYMOUS LOGON)$'
+        $sid = 'SID_UNRESOLVED'; try { $sid = $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$_.IdentityReference }
+        $_.AccessControlType -eq 'Allow' -and $broadSids -contains $sid
     })
 }
 
@@ -41,9 +44,9 @@ function Set-RestrictedDirectoryAcl([string] $Path) {
     $acl.SetAccessRuleProtection($true, $false)
     foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRule($rule) }
     $identities = @(
-        [Security.Principal.WindowsIdentity]::GetCurrent().Name,
-        'NT AUTHORITY\SYSTEM',
-        'BUILTIN\Administrators'
+        [Security.Principal.WindowsIdentity]::GetCurrent().User,
+        (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')),
+        (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544'))
     ) | Select-Object -Unique
     foreach ($identity in $identities) {
         $rule = New-Object Security.AccessControl.FileSystemAccessRule(
@@ -73,10 +76,10 @@ if ((Get-BroadAllowRules $envPath).Count -gt 0) {
 $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
 $action = @($task.Actions | Select-Object -First 1)[0]
 if ([string]::IsNullOrWhiteSpace($PythonPath)) {
-    $candidate = Resolve-ExecutablePath ([string]$action.Execute)
+    $candidate = Resolve-SafePythonPath ([string]$action.Execute)
     if ($candidate -and (Split-Path -Leaf $candidate) -match '^python(\.exe)?$') { $PythonPath = $candidate }
 }
-$PythonPath = Resolve-ExecutablePath $PythonPath
+$PythonPath = Resolve-SafePythonPath $PythonPath
 if (-not $PythonPath) { throw 'No se pudo resolver Python del task; proporcionar -PythonPath explícito.' }
 
 $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
