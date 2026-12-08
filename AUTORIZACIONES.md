@@ -14,4 +14,5 @@
 | 2026-12-07 | Publicación GitHub Pages / push remoto | PENDIENTE | No realizado |
 | 2026-12-07 | Escrituras REST/WSS remotas de IA-03 | PENDIENTE | No realizadas |
 | 2026-12-08 | Diagnóstico y propuesta de integración en FastAPI existente | AUTORIZADA por IA-03.4 | Solo lectura + documento local |
-| 2026-12-08 | Modificación de `Proyecto_carrito/python-apis` | PENDIENTE | No realizada |
+| 2026-12-08 | Modificación local de `Proyecto_carrito/python-apis`, endpoint `/voice/interpret`, `python-multipart`, Gemini/Groq, pruebas, paquete y commits locales | AUTORIZADA por IA-03.5 | Sin producción, sin `.env` real y sin escrituras RDS/WSS |
+| 2026-12-08 | Despliegue EC2, `.env` de producción, reinicio `FastAPI_IoT`, Caddy, GitHub, RDS o hardware | NO AUTORIZADA | Detenido antes de producción |

@@ -1,6 +1,6 @@
 # Estado actual — IoT Voice Lab
 
-Fecha de corte: 2026-12-07 (America/Mexico_City)
+Fecha de corte: 2026-12-08 (America/Mexico_City)
 
 ## IA-01 — Diagnóstico y arquitectura
 
@@ -32,6 +32,8 @@ La detección del navegador puede depender de un servicio externo de SpeechRecog
 
 **PENDIENTE / NO REALIZADA.** Faltan claves configuradas por el usuario, DNS accesible, autorización para escrituras y autorización explícita para EC2/Caddy. No se conectó hardware.
 
+La implementación local IA-03.5 quedó preparada, pero no se considera despliegue ni validación real de producción.
+
 ## IA-04 — Publicación y cierre
 
 **PENDIENTE.** No se creó remoto ni se hizo push a GitHub. GitHub Pages no fue activado.
@@ -41,6 +43,12 @@ La detección del navegador puede depender de un servicio externo de SpeechRecog
 **Diagnóstico y propuesta completados; implementación bloqueada por alcance.** Se confirmó que el backend principal puede alojar `/voice/interpret` en el puerto 8000 sin segundo servicio ni cambios de Caddy. Se documentaron archivos, contrato, dependencia `python-multipart`, estrategia REST sin SDK adicional, pruebas, despliegue y rollback en `docs/ia03-4-integracion-backend-existente.md`.
 
 No se modificó `Proyecto_carrito/python-apis`, no se leyó `.env` real, no se desplegó EC2 y no se hicieron escrituras productivas. Falta autorización explícita para la siguiente fase.
+
+## IA-03.5 — Implementación en backend principal
+
+**Completada localmente; producción intacta.** Se creó `POST /voice/interpret`, se añadió únicamente `python-multipart`, se integraron adaptadores REST de Gemini y Groq, límites de audio/texto, validación semántica, rate limit y pruebas aisladas. Se conservaron REST, WSS, CONTROL, Vision Lab y Motion Lab.
+
+Resultado detallado: `docs/ia03-5-integracion-backend.md`.
 
 ## Riesgos y limitaciones
 
