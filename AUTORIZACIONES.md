@@ -20,3 +20,5 @@
 | 2026-12-08 | Ejecución del diagnóstico en EC2, instalación, modificación `.env`, reinicio o despliegue | NO AUTORIZADA en esta fase | Esperar resultado y autorización posterior |
 | 2026-12-08 | Corrección local IA-03.6.1 del diagnóstico, revisión de scripts y pruebas aisladas | AUTORIZADA por IA-03.6.1 | Sin AWS, sin cambios funcionales y sin producción |
 | 2026-12-08 | Ejecución del diagnóstico corregido en EC2 | PENDIENTE | Esperar autorización y resultado real |
+| 2026-12-08 | Revisión local IA-03.6.3 de hashes, dependencias, FFprobe y scripts con base en el diagnóstico real suministrado | AUTORIZADA por IA-03.6.3 | Sin acceso adicional a AWS y sin cambios productivos; `app/main.py` queda pendiente de comparación controlada |
+| 2026-12-08 | Instalación de `python-multipart`, obtención/configuración de FFprobe, copia de archivos, reinicio o despliegue | NO AUTORIZADA en esta fase | Detenido antes de producción |

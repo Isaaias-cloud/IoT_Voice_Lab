@@ -62,6 +62,12 @@ Informe: `docs/ia03-6-preparacion-aws.md`.
 
 Informe: `docs/ia03-6-1-correccion-diagnostico-ec2.md`.
 
+## IA-03.6.3 — Compatibilidad final con producción
+
+**Diagnóstico local completado; despliegue detenido.** El manifiesto del paquete coincide con EC2 (15/15 entradas y SHA-256 de `SHA256SUMS.txt`). `app/config.py` y `requirements.txt` productivos corresponden al baseline 2744336 al normalizar CRLF/LF; `app/main.py` no coincide ni con el baseline ni con el paquete actualizado y queda pendiente de comparación controlada mediante el archivo productivo. Se confirmó que `python-multipart==0.0.34` no declara dependencias y que el flujo de texto no necesita FFprobe. No se accedió a AWS, RDS ni GitHub remoto, y no se modificó código funcional.
+
+Informe: `docs/ia03-6-3-compatibilidad-produccion.md`.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.
