@@ -58,7 +58,7 @@ Informe: `docs/ia03-6-preparacion-aws.md`.
 
 ## IA-03.6.1 — Corrección del diagnóstico EC2
 
-**Completada localmente; producción intacta.** Se corrigió la resolución de Python para no ejecutar `start_api.bat`, se añadió comparación explícita con el proceso FastAPI, auditoría ACL por SID, estados SHA-256 separados, salida uniforme y compatibilidad UTF-8 BOM para PowerShell 5.1. El harness aislado aprobó 21 pruebas.
+**Completada localmente; producción intacta.** Se corrigió la resolución de Python para no ejecutar `start_api.bat`, se añadió comparación explícita con el proceso FastAPI, auditoría ACL por SID, estados SHA-256 separados, salida uniforme y compatibilidad UTF-8 BOM para PowerShell 5.1. El harness aislado aprobó 22 pruebas.
 
 Informe: `docs/ia03-6-1-correccion-diagnostico-ec2.md`.
 

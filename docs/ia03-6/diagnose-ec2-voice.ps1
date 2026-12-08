@@ -276,7 +276,8 @@ function Test-TargetCompatibility {
                 $baselineHash = (Get-FileHash -LiteralPath $baselineFile -Algorithm SHA256).Hash.ToLowerInvariant()
                 $status = if ($baselineHash -eq $targetHash) { 'TARGET_MATCH_BASELINE' } else { 'TARGET_MATCH_NEW' }
                 Write-Check ("TARGET $relative") $status "Target=$targetHash; Package=$packageHash; Baseline=$baselineHash"
-            } else { Write-Check ("TARGET $relative") 'TARGET_MATCH_NEW' "Target=$targetHash; Baseline=NOT_PROVIDED" }
+            } elseif ($BaselinePath) { Write-Check ("TARGET $relative") 'TARGET_NEW_FILE' "Target=$targetHash; Package=$packageHash; BaselineFile=ABSENT" }
+            else { Write-Check ("TARGET $relative") 'TARGET_MATCH_NEW' "Target=$targetHash; Baseline=NOT_PROVIDED" }
         } elseif ($baselineExists -and ((Get-FileHash -LiteralPath $baselineFile -Algorithm SHA256).Hash.ToLowerInvariant() -eq $targetHash)) {
             Write-Check ("TARGET $relative") 'TARGET_MATCH_BASELINE' "Target=$targetHash; Package=$packageHash"
         } else {

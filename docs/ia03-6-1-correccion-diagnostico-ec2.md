@@ -73,7 +73,7 @@ Esto evita que PowerShell oculte columnas por truncamiento. Los cinco scripts IA
 
 ## Pruebas locales
 
-Resultado del harness: **21 pruebas aisladas aprobadas**.
+Resultado del harness: **22 pruebas aisladas aprobadas**.
 
 Incluye evidencia de:
 
@@ -94,7 +94,7 @@ También se verificó parseo PowerShell 5.1 de los cinco scripts y ejecución lo
 Script corregido solicitado:
 
 ```text
-bdcf4b784df8a07cc2c6d9fd6c05d85171162a882343a6deff7d95a2cedf68a0  docs/ia03-6/diagnose-ec2-voice.ps1
+ab4e6262741d20b0a73ea22329f314d3cd41a691bfc35e3750ab3e6cb619d5d9  docs/ia03-6/diagnose-ec2-voice.ps1
 ```
 
 SHA de scripts relacionados:
@@ -103,7 +103,7 @@ SHA de scripts relacionados:
 a528d3d74f3ebb93bac46cf88c91ab0cb2777ce8c18e5125042fa94fa15ba307  docs/ia03-6/prepare-ec2-backup.ps1
 c2370b51c8a5d0049e1378fae6106a01b7b230703092782ba682fbbaaa04c33e  docs/ia03-6/configure-voice-keys.ps1
 35461f963c870af7a010c053922ec498f3119f9af74f4df03179a741b5c8a147  docs/ia03-6/rollback-ec2-voice.ps1
-d49c6b50a775460191bb66ba0274604d793b78a44a7d957aa63de69052bc1d61  docs/ia03-6/test-diagnose-ec2-voice.ps1
+b8396b2f95c93bc5a588fc7ed9e79e5dfd620b65d7483137c551459951859726  docs/ia03-6/test-diagnose-ec2-voice.ps1
 ```
 
 ## Transferencia y ejecución en EC2

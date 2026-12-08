@@ -52,6 +52,7 @@ Assert-True ($rollbackScript -match 'acl-backend\.sddl' -and $rollbackScript -ma
 $currentOutput = Invoke-Diagnostic $PackagePath $BackendPath $BaselinePath $python
 Assert-True ($currentOutput -match 'CHECK=PythonPath; STATUS=PYTHON_VALIDO') 'Identifica un intérprete Python válido'
 Assert-True ($currentOutput -match 'TARGET_MATCH_NEW') 'Distingue archivos del target que corresponden a la versión nueva'
+Assert-True ($currentOutput -match 'TARGET_NEW_FILE') 'Distingue archivos nuevos frente al baseline'
 Assert-True ($currentOutput -notmatch 'FAKE_SECRET_IA0361') 'No expone secretos de prueba'
 
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('ia0361_' + [guid]::NewGuid().ToString('N'))
