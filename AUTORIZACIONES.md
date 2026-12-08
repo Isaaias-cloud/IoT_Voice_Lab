@@ -13,3 +13,5 @@
 | 2026-12-07 | Copia a EC2, instalación, tarea programada, Caddy o reload | PENDIENTE | No realizado |
 | 2026-12-07 | Publicación GitHub Pages / push remoto | PENDIENTE | No realizado |
 | 2026-12-07 | Escrituras REST/WSS remotas de IA-03 | PENDIENTE | No realizadas |
+| 2026-12-08 | Diagnóstico y propuesta de integración en FastAPI existente | AUTORIZADA por IA-03.4 | Solo lectura + documento local |
+| 2026-12-08 | Modificación de `Proyecto_carrito/python-apis` | PENDIENTE | No realizada |

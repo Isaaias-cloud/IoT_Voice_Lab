@@ -36,6 +36,12 @@ La detección del navegador puede depender de un servicio externo de SpeechRecog
 
 **PENDIENTE.** No se creó remoto ni se hizo push a GitHub. GitHub Pages no fue activado.
 
+## IA-03.4 — Integración simplificada
+
+**Diagnóstico y propuesta completados; implementación bloqueada por alcance.** Se confirmó que el backend principal puede alojar `/voice/interpret` en el puerto 8000 sin segundo servicio ni cambios de Caddy. Se documentaron archivos, contrato, dependencia `python-multipart`, estrategia REST sin SDK adicional, pruebas, despliegue y rollback en `docs/ia03-4-integracion-backend-existente.md`.
+
+No se modificó `Proyecto_carrito/python-apis`, no se leyó `.env` real, no se desplegó EC2 y no se hicieron escrituras productivas. Falta autorización explícita para la siguiente fase.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.
