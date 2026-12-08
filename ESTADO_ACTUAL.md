@@ -50,6 +50,12 @@ No se modificó `Proyecto_carrito/python-apis`, no se leyó `.env` real, no se d
 
 Resultado detallado: `docs/ia03-5-integracion-backend.md`.
 
+## IA-03.6 — Preparación del despliegue AWS EC2
+
+**Procedimientos preparados localmente; ejecución detenida antes de producción.** Se crearon scripts PowerShell 5.1 para diagnóstico de solo lectura, respaldo protegido, configuración segura de claves y rollback. Se revisaron los seis documentos obligatorios y el paquete de 16 archivos. No se accedió a EC2, no se instaló nada, no se modificó `.env`, no se reinició `FastAPI_IoT` y no se modificó Caddy.
+
+Informe: `docs/ia03-6-preparacion-aws.md`.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.

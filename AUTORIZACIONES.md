@@ -16,3 +16,5 @@
 | 2026-12-08 | Diagnóstico y propuesta de integración en FastAPI existente | AUTORIZADA por IA-03.4 | Solo lectura + documento local |
 | 2026-12-08 | Modificación local de `Proyecto_carrito/python-apis`, endpoint `/voice/interpret`, `python-multipart`, Gemini/Groq, pruebas, paquete y commits locales | AUTORIZADA por IA-03.5 | Sin producción, sin `.env` real y sin escrituras RDS/WSS |
 | 2026-12-08 | Despliegue EC2, `.env` de producción, reinicio `FastAPI_IoT`, Caddy, GitHub, RDS o hardware | NO AUTORIZADA | Detenido antes de producción |
+| 2026-12-08 | Preparación local de diagnóstico EC2, respaldo, rollback y procedimiento seguro de claves | AUTORIZADA por IA-03.6 | Scripts no ejecutados contra EC2 |
+| 2026-12-08 | Ejecución del diagnóstico en EC2, instalación, modificación `.env`, reinicio o despliegue | NO AUTORIZADA en esta fase | Esperar resultado y autorización posterior |
