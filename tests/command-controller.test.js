@@ -1,5 +1,40 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import {CommandController} from '../assets/js/command-controller.js';
-const cat={byCode:new Map([[0,{codigo:0,id_comando:10}],[1,{codigo:1,id_comando:11}]])};
-test('confirm requires armed state and deduplicates pending request',async()=>{let calls=0;const c=new CommandController({catalog:cat,vehicleId:1,api:{command:async()=>{calls++;return {ok:true}}},simulation:{send:async()=>({ok:true})},getState:()=>({armed:false,remote:true,deviceConnected:false})});c.setProposal({valido:true,codigo:1,duracion_ms:1000,transcripcion:'Avanza'});await assert.rejects(c.confirm(),/no habilitado/);assert.equal(calls,0);});
-test('local confirmation has no API write',async()=>{let calls=0;const c=new CommandController({catalog:cat,vehicleId:1,api:{command:async()=>{calls++;}},simulation:{send:async x=>x},getState:()=>({armed:true,remote:false,deviceConnected:false})});c.setProposal({valido:true,codigo:1,duracion_ms:1000,transcripcion:'Avanza'});const result=await c.confirm();assert.equal(result.command.codigo,1);assert.equal(calls,0);});
-test('DETENER invalidates a late pending confirmation',async()=>{let resolve;const c=new CommandController({catalog:cat,vehicleId:1,api:{command:async(_,body)=>body.origen==='DETENER'?{ok:true}:new Promise(r=>{resolve=r;})},simulation:{send:async x=>x},getState:()=>({armed:true,remote:true,deviceConnected:false})});c.setProposal({valido:true,codigo:1,duracion_ms:1000,transcripcion:'Avanza'});const pending=c.confirm();await new Promise(r=>setImmediate(r));await c.stop();resolve({ok:true});await assert.rejects(pending,/invalidado/);});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CommandController } from '../assets/js/command-controller.js';
+
+const cat = { byCode: new Map([[0, { codigo: 0, id_comando: 10 }], [1, { codigo: 1, id_comando: 11 }]]) };
+
+test('una orden de movimiento exige control armado y dispositivo disponible', async () => {
+  let calls = 0;
+  const c = new CommandController({ catalog: cat, vehicleId: 1, api: { command: async () => { calls += 1; } }, simulation: { send: async () => ({}) }, getState: () => ({ armed: false, remote: true, deviceConnected: false }) });
+  c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
+  await assert.rejects(c.confirm(), /no habilitado/); assert.equal(calls, 0);
+});
+
+test('un transporte de prueba interno no escribe en API cuando el dispositivo está disponible', async () => {
+  let calls = 0;
+  const c = new CommandController({ catalog: cat, vehicleId: 1, api: { command: async () => { calls += 1; } }, simulation: { send: async x => x }, getState: () => ({ armed: true, remote: false, deviceConnected: true }) });
+  c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
+  const result = await c.confirm(); assert.equal(result.command.codigo, 1); assert.equal(calls, 0);
+});
+
+test('DETENER invalida una respuesta tardía y conserva prioridad', async () => {
+  let resolve;
+  const c = new CommandController({ catalog: cat, vehicleId: 1, api: { command: async (_, body) => body.origen === 'DETENER' ? { entregado: true } : new Promise(r => { resolve = r; }) }, getState: () => ({ armed: true, remote: true, deviceConnected: true }) });
+  c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
+  const pending = c.confirm(); await new Promise(r => setImmediate(r)); await c.stop(); resolve({ entregado: true, id_ejecucion: 99 });
+  await assert.rejects(pending, /invalidado/);
+});
+
+test('un movimiento no se envía cuando el dispositivo no está disponible', async () => {
+  const c = new CommandController({ catalog: cat, vehicleId: 1, api: { command: async () => ({}) }, getState: () => ({ armed: true, remote: true, deviceConnected: false }) });
+  c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
+  await assert.rejects(c.confirm(), /Dispositivo no disponible/);
+});
+
+test('la ejecución remota requiere identificador de ejecución del contrato existente', async () => {
+  let request;
+  const c = new CommandController({ catalog: cat, vehicleId: 4, api: { command: async (id, body) => { request = { id, body }; return { id_ejecucion: 42, entregado: true }; } }, getState: () => ({ armed: true, remote: true, deviceConnected: true }) });
+  c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
+  await c.confirm(); assert.deepEqual(request, { id: 4, body: { id_comando: 11, conectado: false, origen: 'VOZ' } });
+});

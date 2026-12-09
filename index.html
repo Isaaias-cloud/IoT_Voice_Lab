@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="IoT Voice Lab: propuestas de comandos por voz con confirmación humana">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="IoT Voice Lab: control de voz autenticado para un vehículo IoT autorizado">
   <title>IoT Voice Lab</title>
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
@@ -11,12 +11,12 @@
   <link href="assets/css/styles.css" rel="stylesheet">
 </head>
 <body>
-  <main class="container py-4">
-    <section id="auth-screen" class="auth-card mx-auto" aria-labelledby="auth-title">
+  <main class="site-shell">
+    <section id="auth-screen" class="auth-card" aria-labelledby="auth-title">
       <div class="brand-mark" aria-hidden="true">◉</div>
-      <p class="eyebrow">LABORATORIO IoT · PRÁCTICA 5.3</p>
+      <p class="eyebrow">LABORATORIO IoT · CONTROL DE VOZ</p>
       <h1 id="auth-title">IoT Voice Lab</h1>
-      <p class="lead text-secondary">Convierte una instrucción de voz en una propuesta segura para tu excavadora.</p>
+      <p class="lead text-secondary">Inicia sesión para controlar únicamente un vehículo autorizado.</p>
       <form id="login-form" novalidate>
         <label class="form-label" for="email">Correo</label>
         <input id="email" class="form-control mb-3" type="email" autocomplete="username" required>
@@ -24,50 +24,40 @@
         <input id="password" class="form-control mb-3" type="password" autocomplete="current-password" required>
         <button class="btn btn-primary w-100" type="submit">Iniciar sesión</button>
       </form>
-      <button id="local-mode-btn" class="btn btn-outline-secondary w-100 mt-2" type="button">Continuar en modo local</button>
-      <p id="auth-status" class="status-line mt-3" role="status">La sesión remota está deshabilitada hasta habilitar la prueba.</p>
+      <p id="auth-status" class="status-line mt-3" role="status">Se requiere una sesión autorizada.</p>
     </section>
 
-    <section id="app-screen" class="d-none" aria-labelledby="app-title">
-      <header class="app-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-        <div><p class="eyebrow mb-1">CONTROL HUMANO + IA</p><h1 id="app-title">IoT Voice Lab</h1><p id="user-label" class="text-secondary mb-0"></p></div>
-        <button id="logout-btn" class="btn btn-outline-light" type="button">Cerrar sesión</button>
+    <section id="app-screen" class="app-screen d-none" aria-labelledby="app-title">
+      <header class="app-header">
+        <div><p class="eyebrow mb-1">CONTROL DE VOZ IoT</p><h1 id="app-title">IoT Voice Lab</h1><p id="user-label" class="text-secondary mb-0"></p></div>
+        <div class="header-actions"><label class="visually-hidden" for="vehicle-select">Vehículo autorizado</label><select id="vehicle-select" class="form-select form-select-sm"></select><button id="logout-btn" class="btn btn-outline-light" type="button">Cerrar sesión</button></div>
       </header>
 
-      <div class="row g-3 mb-3" aria-label="Diagnóstico">
-        <div class="col-6 col-lg-3"><div class="metric-card"><span>API</span><strong id="api-status">Sin verificar</strong></div></div>
-        <div class="col-6 col-lg-3"><div class="metric-card"><span>RDS</span><strong id="rds-status">Sin verificar</strong></div></div>
-        <div class="col-6 col-lg-3"><div class="metric-card"><span>WSS</span><strong id="wss-status">Desconectado</strong></div></div>
-        <div class="col-6 col-lg-3"><div class="metric-card"><span>IA</span><strong id="ai-status">Sin verificar</strong></div></div>
+      <div class="metric-grid" aria-label="Estado de la conexión">
+        <div class="metric-card"><span>API</span><strong id="api-status">Sin verificar</strong></div>
+        <div class="metric-card"><span>RDS</span><strong id="rds-status">Sin verificar</strong></div>
+        <div class="metric-card"><span>WSS / dispositivo</span><strong id="wss-status">Desconectado</strong></div>
+        <div class="metric-card"><span>IA</span><strong id="ai-status">Groq · sin verificar</strong></div>
       </div>
 
-      <div class="row g-3">
-        <div class="col-lg-8">
-          <section class="panel voice-panel" aria-labelledby="voice-title">
-            <div class="d-flex justify-content-between align-items-center gap-2"><h2 id="voice-title">Laboratorio de voz</h2><span id="recording-timer" class="timer" aria-live="polite">00:00</span></div>
-            <p class="text-secondary small">Activa el micrófono explícitamente. La escucha del navegador no envía audio continuo a Gemini/Groq; el modo manual graba una sola frase completa.</p>
-            <div class="toolbar d-flex flex-wrap gap-2 align-items-center">
-              <label for="provider" class="visually-hidden">Proveedor</label>
-              <select id="provider" class="form-select form-select-sm w-auto"><option value="groq" selected>Groq (predeterminado)</option><option value="gemini">Gemini (alternativo)</option></select>
-              <span id="provider-warning" class="small text-warning" role="status">Groq es el proveedor predeterminado.</span>
-              <button id="wake-btn" class="btn btn-primary" type="button">🎙 Habilitar escucha</button>
-              <button id="record-btn" class="btn btn-outline-light" type="button">Grabar frase completa</button>
-              <button id="cancel-record-btn" class="btn btn-outline-secondary" type="button" disabled>Cancelar</button>
-            </div>
-            <p id="wake-state" class="status-line" role="status">DESACTIVADO · Elige escucha del navegador o grabación manual.</p>
-            <p id="wake-mode" class="small text-secondary">Detección: no activa.</p>
-            <canvas id="waveform" class="waveform mt-3" width="900" height="120" aria-label="Onda de audio"></canvas>
-            <p id="recording-status" class="status-line" role="status">Listo para grabar con una acción explícita.</p>
-            <div class="proposal-box mt-3"><div class="d-flex justify-content-between"><h3>Propuesta</h3><span id="proposal-latency" class="small text-secondary"></span></div><pre id="proposal-json" class="json-view" aria-live="polite">Aún no hay propuesta.</pre><div class="d-flex flex-wrap gap-2"><button id="confirm-btn" class="btn btn-success" type="button" disabled>Confirmar comando</button><button id="cancel-proposal-btn" class="btn btn-outline-danger" type="button" disabled>Cancelar propuesta</button></div></div>
-          </section>
-        </div>
-        <div class="col-lg-4">
-          <section class="panel" aria-labelledby="vehicle-title"><h2 id="vehicle-title">Vehículo y seguridad</h2><label for="vehicle-select" class="form-label">Vehículo autorizado</label><select id="vehicle-select" class="form-select mb-3"></select><p id="vehicle-label" class="small text-secondary"></p><label for="command-mode" class="form-label">Modalidad de voz</label><select id="command-mode" class="form-select mb-3"><option value="manual">Confirmación manual</option><option value="direct">Control directo por voz</option></select><div class="form-check form-switch mb-2"><input id="remote-mode" class="form-check-input" type="checkbox"><label class="form-check-label" for="remote-mode">Modo prueba remota</label></div><div class="form-check form-switch mb-3"><input id="arm-control" class="form-check-input" type="checkbox"><label class="form-check-label" for="arm-control">Habilitar control</label></div><p id="device-status" class="status-line">Dispositivo: sin verificar</p><button id="stop-btn" class="btn btn-danger stop-button" type="button">DETENER</button></section>
-          <section class="panel mt-3" aria-labelledby="communication-title"><h2 id="communication-title">Comunicación</h2><dl class="small"><dt>Transcripción</dt><dd id="transcript-value">—</dd><dt>REST</dt><dd id="rest-value">—</dd><dt>WSS</dt><dd id="event-value">—</dd><dt>Entrega</dt><dd id="delivery-value">—</dd></dl></section>
-        </div>
+      <div class="control-grid">
+        <section class="panel voice-panel" aria-labelledby="voice-title">
+          <div class="panel-heading"><div><p class="eyebrow mb-1">ESCUCHA CONTINUA</p><h2 id="voice-title">Habla con tu vehículo</h2></div><span id="listening-indicator" class="listening-indicator" aria-live="polite">Micrófono apagado</span></div>
+          <p class="text-secondary small">Pulsa una vez y di la palabra completa <strong>carrito</strong>. Después de una pausa breve, la instrucción se interpreta y se ejecuta automáticamente si el dispositivo está disponible.</p>
+          <button id="wake-btn" class="btn btn-primary listen-button" type="button">🎙 Activar escucha</button>
+          <p id="wake-state" class="status-line" role="status">MICROFONO_DESACTIVADO</p>
+          <div class="transcript-box" aria-live="polite"><span class="label">Transcripción</span><p id="transcript-value">—</p></div>
+          <dl class="result-list"><div><dt>Última instrucción</dt><dd id="last-instruction">—</dd></div><div><dt>Último comando</dt><dd id="last-command">—</dd></div><div><dt>Resultado</dt><dd id="last-result">—</dd></div></dl>
+          <p id="recording-status" class="status-line" role="status">Listo para escuchar.</p>
+        </section>
+        <aside class="panel safety-panel" aria-labelledby="safety-title">
+          <p class="eyebrow mb-1">SEGURIDAD</p><h2 id="safety-title">Estado de control</h2>
+          <p id="vehicle-label" class="text-secondary small">Vehículo autorizado: —</p>
+          <p id="device-status" class="status-line">Dispositivo no verificado</p>
+          <button id="stop-btn" class="btn btn-danger stop-button" type="button">DETENER</button>
+          <p class="small text-secondary mt-3 mb-0">DETENER invalida inmediatamente cualquier interpretación pendiente. La confirmación WSS indica publicación, no ejecución física.</p>
+        </aside>
       </div>
-      <section class="panel mt-3" aria-labelledby="events-title"><div class="d-flex justify-content-between"><h2 id="events-title">Consola de eventos</h2><button id="clear-log-btn" class="btn btn-sm btn-outline-secondary" type="button">Limpiar</button></div><ol id="event-log" class="event-log" aria-live="polite"></ol></section>
-      <footer class="text-secondary small mt-4">IoT Voice Lab · La recepción WSS confirma publicación; no confirma ejecución física.</footer>
     </section>
   </main>
   <script type="module" src="assets/js/app.js"></script>

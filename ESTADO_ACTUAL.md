@@ -94,6 +94,12 @@ Informe: `docs/ia03-6-7-correcciones-seguridad-despliegue.md`.
 
 La ejecución EC2, configuración de claves, instalación de dependencias/FFprobe, cambios ACL reales, reinicios y rollback productivo siguen detenidos y requieren autorización posterior.
 
+## IA05 — Transformación definitiva del producto
+
+**Implementada localmente y publicada sin cambios de backend ni producción.** La interfaz quedó reducida a login y control de voz. Se retiraron del producto el modo local, vehículos simulados, modo remoto de prueba, proveedor alternativo, confirmación manual, grabación manual, JSON crudo y consolas técnicas. Se añadió escucha continua con estados explícitos, palabra completa `carrito`, delimitación por silencio, cola ordenada sin límite de sesión, deduplicación, autoejecución condicionada a catálogo/dispositivo y prioridad de `DETENER`.
+
+La evidencia y las limitaciones están en `docs/ia05-producto-final.md`. No se usaron claves reales, no se realizaron solicitudes de IA, no se conectó hardware y no se modificaron backend, AWS, RDS, ACL, `.env`, Caddy, Vision Lab ni Motion Lab.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.

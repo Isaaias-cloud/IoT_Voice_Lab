@@ -32,3 +32,5 @@
 | 2026-12-08 | Ejecución EC2, cambios ACL/.env, claves reales, instalación, reinicio, rollback productivo o despliegue | NO AUTORIZADA | Detenerse antes de producción |
 | 2026-12-08 | Finalización local IA04, sincronización frontend, parche reproducible del backend, pruebas, commit y publicación en el `origin` GitHub existente | AUTORIZADA por la solicitud IA04 | Sin cambios AWS/RDS/hardware; sin claves reales ni force push |
 | 2026-12-08 | Push normal de `main` y verificación HTTPS de GitHub Pages y recursos publicados | REALIZADA bajo IA04 | `0a9c3a4..cb74b11`; HTML/CSS/JS/favicon HTTP 200 |
+| 2026-12-09 | Transformación IA05 del frontend, pruebas locales, documentación, commit y publicación normal | AUTORIZADA por IA05 | Sin backend, AWS, RDS, hardware, claves reales ni cambios productivos |
+| 2026-12-09 | Solicitudes reales a Gemini/Groq, despliegue EC2, `.env`, ACL, Caddy, reinicios o comandos físicos | NO AUTORIZADA / NO REALIZADA | Detenido antes de producción |

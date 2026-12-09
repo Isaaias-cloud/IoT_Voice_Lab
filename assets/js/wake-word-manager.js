@@ -1,10 +1,12 @@
 export const WAKE_STATES = Object.freeze({
-  DISABLED: 'DESACTIVADO', WAITING: 'ESPERANDO_CARRITO', LISTENING: 'ESCUCHANDO_INSTRUCCION',
-  PROCESSING: 'PROCESANDO_IA', PENDING: 'PROPUESTA_PENDIENTE', EXECUTING: 'EJECUTANDO_COMANDO_LOGICO', ERROR: 'ERROR',
+  DISABLED: 'MICROFONO_DESACTIVADO', WAITING: 'ESPERANDO_CARRITO',
+  LISTENING: 'CAPTURANDO_INSTRUCCION', PROCESSING: 'INTERPRETANDO', PENDING: 'INTERPRETANDO',
+  EXECUTING: 'EJECUTANDO', RECOVERING: 'RECUPERANDO_ESCUCHA', ERROR: 'ERROR',
 });
 
 export function normalizeUtterance(value) {
-  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-MX').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es-MX').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 export function extractWakeInstruction(value) {
@@ -16,35 +18,100 @@ export function extractWakeInstruction(value) {
 }
 
 export class WakeWordManager {
-  constructor({ RecognitionImpl = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, onState = () => {}, onTranscript = () => {}, onInstruction = () => {}, onInfo = () => {}, onError = () => {}, schedule = setTimeout, cancelSchedule = clearTimeout } = {}) {
-    this.RecognitionImpl = RecognitionImpl; this.onState = onState; this.onTranscript = onTranscript; this.onInstruction = onInstruction; this.onInfo = onInfo; this.onError = onError;
-    this.schedule = schedule; this.cancelSchedule = cancelSchedule; this.recognition = null; this.enabled = false; this.mode = 'manual'; this.state = WAKE_STATES.DISABLED; this.instructionTimer = null;
+  constructor({
+    RecognitionImpl = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition,
+    onState = () => {}, onTranscript = () => {}, onInstruction = () => {},
+    onInfo = () => {}, onError = () => {}, schedule = setTimeout, cancelSchedule = clearTimeout,
+    silenceMs = 800, activationWaitMs = 5000, instructionTimeoutMs = 8000, restartDelayMs = 250,
+  } = {}) {
+    this.RecognitionImpl = RecognitionImpl; this.onState = onState; this.onTranscript = onTranscript;
+    this.onInstruction = onInstruction; this.onInfo = onInfo; this.onError = onError;
+    this.schedule = schedule; this.cancelSchedule = cancelSchedule;
+    this.silenceMs = silenceMs; this.activationWaitMs = activationWaitMs;
+    this.instructionTimeoutMs = instructionTimeoutMs; this.restartDelayMs = restartDelayMs;
+    this.recognition = null; this.enabled = false; this.mode = 'unavailable'; this.state = WAKE_STATES.DISABLED;
+    this.captureParts = []; this.captureSource = []; this.activationTimer = null; this.silenceTimer = null;
+    this.instructionTimer = null; this.restartTimer = null; this.seenFinal = new Set(); this.starting = false;
   }
   setState(state, details = {}) { this.state = state; this.onState({ state, mode: this.mode, ...details }); }
+  clearTimer(name) { if (this[name] !== null) this.cancelSchedule(this[name]); this[name] = null; }
+  clearCaptureTimers() { this.clearTimer('activationTimer'); this.clearTimer('silenceTimer'); this.clearTimer('instructionTimer'); }
+  resetCapture() { this.captureParts = []; this.captureSource = []; this.clearCaptureTimers(); }
+
   enable() {
     if (this.enabled) return { mode: this.mode };
-    this.enabled = true;
-    if (typeof this.RecognitionImpl !== 'function') { this.mode = 'manual'; this.setState(WAKE_STATES.WAITING); this.onInfo('Reconocimiento del navegador no disponible; usa grabación manual de la frase completa incluyendo CARRITO.'); return { mode: this.mode }; }
-    this.mode = 'browser';
-    try {
-      const recognition = new this.RecognitionImpl(); this.recognition = recognition; recognition.lang = 'es-MX'; recognition.continuous = true; recognition.interimResults = true;
-      recognition.onresult = event => { for (let index = event.resultIndex; index < event.results.length; index += 1) { const result = event.results[index]; const text = result?.[0]?.transcript || ''; this.onTranscript(text, !result.isFinal); if (result.isFinal) this.handleTranscript(text); } };
-      recognition.onerror = event => { this.onError(event.error || 'speech-recognition-error'); this.setState(WAKE_STATES.ERROR); };
-      recognition.onend = () => { if (this.enabled && [WAKE_STATES.WAITING, WAKE_STATES.LISTENING].includes(this.state)) { try { recognition.start(); } catch {} } };
-      recognition.start(); this.setState(WAKE_STATES.WAITING); this.onInfo('Reconocimiento del navegador activo; puede usar un servicio externo del navegador.');
-    } catch (error) { this.mode = 'manual'; this.setState(WAKE_STATES.WAITING); this.onInfo('No se pudo iniciar SpeechRecognition; usa grabación manual.'); this.onError(error?.message || 'speech-recognition-start-error'); }
-    return { mode: this.mode };
+    this.enabled = true; this.seenFinal.clear(); this.resetCapture();
+    if (typeof this.RecognitionImpl !== 'function') {
+      this.mode = 'unavailable'; this.setState(WAKE_STATES.ERROR, { reason: 'SpeechRecognition no disponible' });
+      this.onInfo('Este navegador no ofrece reconocimiento de voz continuo. Usa un navegador compatible.');
+      return { mode: this.mode };
+    }
+    this.mode = 'browser'; this.createRecognition(); this.setState(WAKE_STATES.WAITING);
+    this.onInfo('Escucha continua activa. Di “carrito” y después una instrucción.'); return { mode: this.mode };
   }
-  disable() { this.enabled = false; this.cancelSchedule(this.instructionTimer); this.instructionTimer = null; try { this.recognition?.stop(); } catch {} this.recognition = null; this.setState(WAKE_STATES.DISABLED); }
+
+  createRecognition() {
+    if (this.recognition) return this.recognition;
+    const recognition = new this.RecognitionImpl(); this.recognition = recognition;
+    recognition.lang = 'es-MX'; recognition.continuous = true; recognition.interimResults = true; recognition.maxAlternatives = 1;
+    recognition.onresult = event => {
+      for (let index = event.resultIndex || 0; index < event.results.length; index += 1) {
+        const result = event.results[index]; const text = result?.[0]?.transcript || '';
+        if (text) this.onTranscript(text, !result.isFinal); if (result?.isFinal) this.handleFinal(text, index);
+      }
+    };
+    recognition.onerror = event => {
+      const error = event?.error || 'speech-recognition-error'; this.onError(error);
+      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(error)) {
+        this.enabled = false; this.clearCaptureTimers(); this.setState(WAKE_STATES.ERROR, { reason: error });
+      } else if (this.enabled) this.setState(WAKE_STATES.RECOVERING, { reason: error });
+    };
+    recognition.onend = () => {
+      if (!this.enabled || !this.recognition) return;
+      this.setState(WAKE_STATES.RECOVERING, { reason: 'motor-de-voz-finalizado' }); this.scheduleRestart();
+    };
+    this.startRecognition(); return recognition;
+  }
+  startRecognition() {
+    if (!this.enabled || !this.recognition || this.starting) return; this.starting = true;
+    try { this.recognition.start(); } catch (error) { this.onError(error?.message || 'speech-recognition-start-error'); if (this.enabled) this.scheduleRestart(); }
+    finally { this.starting = false; }
+  }
+  scheduleRestart() {
+    if (!this.enabled || this.restartTimer !== null) return;
+    this.restartTimer = this.schedule(() => { this.restartTimer = null; if (this.enabled && this.recognition) this.startRecognition(); }, this.restartDelayMs);
+  }
+  disable() {
+    this.enabled = false; this.clearCaptureTimers(); this.clearTimer('restartTimer');
+    const recognition = this.recognition; this.recognition = null; try { recognition?.stop(); } catch {}
+    this.resetCapture(); this.setState(WAKE_STATES.DISABLED);
+  }
+  handleFinal(value, resultIndex = null) {
+    if (!this.enabled) return; const normalized = normalizeUtterance(value); if (!normalized) return;
+    const key = `${resultIndex ?? 'manual'}:${normalized}`; if (this.seenFinal.has(key)) return; this.seenFinal.add(key);
+    if (this.seenFinal.size > 200) this.seenFinal = new Set([...this.seenFinal].slice(-100)); this.handleTranscript(normalized);
+  }
   handleTranscript(value) {
-    if (!this.enabled || !value) return;
-    const { detected, instruction } = extractWakeInstruction(value);
-    if (this.state === WAKE_STATES.WAITING && !detected) return;
-    if (detected) { this.cancelSchedule(this.instructionTimer); this.instructionTimer = null; this.setState(WAKE_STATES.LISTENING); if (instruction) return this.emitInstruction(instruction, value); this.instructionTimer = this.schedule(() => this.setState(WAKE_STATES.WAITING, { reason: 'sin-instruccion' }), 5000); return; }
-    if (this.state === WAKE_STATES.LISTENING) return this.emitInstruction(normalizeUtterance(value), value);
+    if (!this.enabled || !value) return; const text = normalizeUtterance(value); if (!text) return;
+    const wake = extractWakeInstruction(text);
+    if (this.state === WAKE_STATES.WAITING || this.state === WAKE_STATES.RECOVERING) {
+      if (!wake.detected) return; this.resetCapture(); this.setState(WAKE_STATES.LISTENING);
+      if (wake.instruction) this.addCapture(wake.instruction, text); else this.activationTimer = this.schedule(() => this.finishCapture('tiempo-de-activacion-agotado'), this.activationWaitMs); return;
+    }
+    if (this.state !== WAKE_STATES.LISTENING) return; if (wake.detected) this.addCapture(wake.instruction, text); else this.addCapture(text, text);
   }
-  emitInstruction(instruction, sourceText) { if (!instruction) { this.setState(WAKE_STATES.WAITING, { reason: 'instruccion-vacia' }); return; } this.setState(WAKE_STATES.PROCESSING); this.onInstruction({ instruction, sourceText: normalizeUtterance(sourceText), mode: this.mode }); }
-  setProposalPending() { this.setState(WAKE_STATES.PENDING); }
+  addCapture(instruction, source) {
+    if (instruction) this.captureParts.push(normalizeUtterance(instruction)); this.captureSource.push(normalizeUtterance(source));
+    this.clearTimer('activationTimer'); if (this.instructionTimer === null) this.instructionTimer = this.schedule(() => this.finishCapture('tiempo-de-instruccion-agotado'), this.instructionTimeoutMs);
+    this.clearTimer('silenceTimer'); this.silenceTimer = this.schedule(() => this.finishCapture('silencio'), this.silenceMs);
+  }
+  finishCapture(reason) {
+    this.clearCaptureTimers(); const instruction = normalizeUtterance(this.captureParts.join(' '));
+    const sourceText = normalizeUtterance(`carrito ${instruction}`); this.resetCapture();
+    if (!instruction) { this.setState(WAKE_STATES.WAITING, { reason }); return; }
+    this.setState(WAKE_STATES.PROCESSING, { reason }); this.onInstruction({ instruction, sourceText, mode: this.mode });
+  }
+  setProposalPending() { this.setState(WAKE_STATES.PROCESSING); }
   setExecuting() { this.setState(WAKE_STATES.EXECUTING); }
   ready() { if (this.enabled) this.setState(WAKE_STATES.WAITING); }
 }

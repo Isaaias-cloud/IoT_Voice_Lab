@@ -1,30 +1,43 @@
-# Arquitectura definitiva
+# Arquitectura del producto final
 
 ## Componentes
 
-1. Frontend estático HTML5/CSS3/Bootstrap 5/JavaScript ES6+, compatible con GitHub Pages.
-2. Backend IoT principal existente: autenticación JWT, catálogo autorizado, RDS, REST de comandos y WSS.
-3. Integración `POST /voice/interpret` dentro del backend principal. Recibe audio o texto con multipart, consulta el catálogo autorizado y devuelve una propuesta estricta.
-4. Groq como proveedor predeterminado y Gemini como alternativa. Ningún proveedor recibe el JWT ni herramientas de ejecución.
+1. Frontend estático HTML5/CSS3/JavaScript ES modules, compatible con GitHub Pages.
+2. Backend IoT principal existente: JWT, catálogo autorizado, RDS, REST de comandos y WSS.
+3. `POST /voice/interpret`, integrado en el backend principal y conservando sus contratos existentes.
+4. Groq fijo para interpretación semántica. Las claves viven fuera del frontend.
 
-`voice-api/` permanece únicamente como auxiliar local histórico para pruebas; no forma parte de la topología productiva definitiva.
+`voice-api/` y `simulation-adapter.js` son auxiliares de laboratorio y mocks internos; no forman parte del flujo publicado.
 
-## Flujo seguro
+## Máquina de estados
 
-1. El usuario inicia sesión o elige modo local.
-2. El micrófono se activa explícitamente; SpeechRecognition no permanece activo al ocultar la página.
-3. La palabra completa `carrito` habilita la interpretación de una sola instrucción.
-4. El backend valida activación, catálogo, códigos, negaciones, multiplicidad, límites y respuesta estructurada.
-5. El frontend muestra transcripción, JSON, código, nombre y duración.
-6. La confirmación humana envía el contrato REST existente solo si el modo remoto está explícitamente armado.
-7. WSS informa publicación y estado de conexión; no se interpreta como prueba de ejecución física.
+```text
+MICROFONO_DESACTIVADO
+        ↓ clic explícito
+ESPERANDO_CARRITO ← RECUPERANDO_ESCUCHA ← motor de voz finalizado
+        ↓ palabra completa carrito
+CAPTURANDO_INSTRUCCION
+        ↓ final + 800 ms de silencio
+INTERPRETANDO
+        ↓ propuesta válida + dispositivo disponible
+EJECUTANDO
+        ↓ respuesta / evento WSS
+RECUPERANDO_ESCUCHA → ESPERANDO_CARRITO
+```
 
-## Reglas de seguridad
+`ERROR` se reserva para permisos, captura o fallos no recuperables. La intención de escuchar (`enabled`) es independiente de la instancia de `SpeechRecognition`, de la instrucción en captura y de la solicitud de IA.
 
-- El modelo clasifica; no ejecuta herramientas, rutas ni movimientos.
-- Códigos 7 (`DEMO`) y 11 (`APAGAR`) están bloqueados.
-- `DETENER` invalida propuestas pendientes y tiene prioridad.
-- Se rechazan negaciones, ambigüedad, múltiples instrucciones y prompt injection.
-- El JWT se renueva con `/auth/refresh` y rotación; no se envía a Gemini/Groq.
-- La validación SSL permanece activa mediante `certifi` y `SSL_CERT_FILE` en el arranque de producción.
-- No se activan facturación, reintentos automáticos de proveedor ni ejecución al reconectar.
+## Delimitación y deduplicación
+
+- `carrito` solo coincide como palabra completa, sin aceptar prefijos.
+- Tras activarlo hay 5 s para comenzar la instrucción y 8 s como máximo por captura.
+- El último resultado final espera aproximadamente 800 ms de silencio antes de encolarse.
+- El frontend conserva una cola ordenada de instrucciones; no existe un contador máximo de comandos por sesión.
+- Los resultados finales se deduplican por índice y texto para que un evento repetido no produzca dos solicitudes.
+- La escucha se recupera tras `onend` con la misma instancia; `disable()` cancela cualquier reinicio pendiente.
+
+## Ejecución y seguridad
+
+La propuesta se valida contra el catálogo real, bloquea negaciones, ambigüedad, órdenes múltiples y códigos no autorizados. Un movimiento no se envía sin evidencia WSS de dispositivo disponible. El frontend utiliza el contrato REST existente (`id_comando`, `conectado`, `origen`) y no añade llamadas físicas nuevas. `DETENER` invalida la generación en curso, vacía la cola y evita que una respuesta tardía reactive movimiento.
+
+La entrega HTTP/WSS se muestra como publicación o entrega; nunca como confirmación de movimiento físico. La expiración del JWT detiene la escucha y devuelve a login tras fallar la renovación rotatoria.
