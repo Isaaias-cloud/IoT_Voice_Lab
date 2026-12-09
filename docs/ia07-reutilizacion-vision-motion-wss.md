@@ -79,3 +79,9 @@ No se modificaron Vision Lab, Motion Lab, backend, RDS, firmware, Groq ni el rec
 ## Limitaciones
 
 El despliegue no prueba el evento `nuevo_movimiento` en el canal productivo ni confirma movimiento físico. La observación externa requiere iniciar sesión con su propio JWT y conectarse al mismo vehículo; Voice Lab no expone tokens ni crea un canal adicional.
+
+## Publicación
+
+Commit publicado en `origin/main`: `0797f59` (`fix: reuse existing voice REST WSS command flow`).
+
+GitHub Pages sirvió con HTTP 200 el sitio y los recursos `app.js`, `command-controller.js` y `ws-client.js`; la comprobación posterior confirmó el criterio `deviceState.connected`, el campo `conectado` dinámico y la URL WSS con JWT dinámico. No se verificó ejecución física.
