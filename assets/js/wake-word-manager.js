@@ -26,7 +26,12 @@ export class WakeWordManager {
   } = {}) {
     this.RecognitionImpl = RecognitionImpl; this.onState = onState; this.onTranscript = onTranscript;
     this.onCapture = onCapture; this.onInstruction = onInstruction; this.onInfo = onInfo; this.onError = onError; this.onDiagnostic = onDiagnostic;
-    this.schedule = schedule; this.cancelSchedule = cancelSchedule; this.silenceMs = silenceMs; this.activationWaitMs = activationWaitMs;
+    const scheduleImpl = schedule ?? globalThis.setTimeout; const cancelScheduleImpl = cancelSchedule ?? globalThis.clearTimeout;
+    // Native browser timers require the Window/Worker global as `this`. The wrapper
+    // keeps injected test timers intact while preventing Illegal invocation in Chrome.
+    this.schedule = (...args) => scheduleImpl.apply(globalThis, args);
+    this.cancelSchedule = (...args) => cancelScheduleImpl.apply(globalThis, args);
+    this.silenceMs = silenceMs; this.activationWaitMs = activationWaitMs;
     this.maxCaptureMs = maxCaptureMs; this.restartDelayMs = restartDelayMs; this.finalDedupMs = finalDedupMs;
     this.recognition = null; this.enabled = false; this.mode = 'unavailable'; this.state = WAKE_STATES.DISABLED;
     this.captureParts = []; this.captureSource = []; this.captureActive = false; this.captureStartedAt = 0;

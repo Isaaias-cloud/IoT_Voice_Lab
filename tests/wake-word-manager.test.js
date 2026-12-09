@@ -23,6 +23,14 @@ test('reconoce CARRITO como palabra completa', () => {
   assert.equal(extractWakeInstruction('carritón avanza').detected, false);
 });
 
+test('preserva el contexto global de timers nativos y mantiene la inyección', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  function restrictedSchedule(fn, delay) { if (this !== globalThis) throw new TypeError('Illegal invocation'); return h.schedule(fn, delay); }
+  function restrictedCancel(id) { if (this !== globalThis) throw new TypeError('Illegal invocation'); return h.cancelSchedule(id); }
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: restrictedSchedule, cancelSchedule: restrictedCancel, onInstruction: item => received.push(item) });
+  manager.enable(); assert.doesNotThrow(() => manager.handleFinal('Carrito avanza', 0)); assert.equal(h.run(800), true); assert.equal(received.length, 1);
+});
+
 test('mantiene una instancia, reinicia tras onend y escucha durante interpretación', () => {
   FakeRecognition.instances = []; const h = harness(); const states = [];
   const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onState: s => states.push(s.state) });
