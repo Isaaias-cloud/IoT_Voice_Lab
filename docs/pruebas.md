@@ -29,3 +29,7 @@ La suite de `wake-word-manager` incluye una prueba de 30 instrucciones consecuti
 | Solicitud real a proveedor o hardware | NO EJECUTADA |
 
 Las pruebas Python auxiliares y las comprobaciones de Pages se reportan con su salida exacta en [ia05-producto-final.md](ia05-producto-final.md).
+
+## Corrección funcional IA05
+
+La regresión específica del navegador se reprodujo con mocks: resultado final seguido de `onend`, `carrito` e instrucción en eventos distintos, reinicio y deduplicación. El resultado actual es 24/24 frontend y 12/12 Python. El detalle causal está en [ia05-correccion-funcional.md](ia05-correccion-funcional.md).

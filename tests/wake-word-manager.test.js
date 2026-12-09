@@ -30,6 +30,28 @@ test('mantiene una instancia, reinicia tras onend y escucha durante interpretaci
   assert.equal(FakeRecognition.instances.length, 1); assert.equal(recognition.startCount, 2); assert.ok(states.includes(WAKE_STATES.RECOVERING));
 });
 
+test('onend inmediatamente después de un resultado final no pierde la instrucción', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
+  manager.enable(); const recognition = FakeRecognition.instances[0]; final(recognition, 0, 'Carrito avanza'); recognition.onend(); h.run(250); assert.equal(received.length, 0); assert.equal(h.run(800), true);
+  assert.equal(received.length, 1); assert.equal(received[0].sourceText, 'carrito avanza');
+});
+
+test('carrito e instrucción en eventos separados sobreviven a un reinicio', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
+  manager.enable(); const recognition = FakeRecognition.instances[0]; final(recognition, 0, 'Carrito'); recognition.onend(); h.run(250); final(recognition, 1, 'avanza'); assert.equal(h.run(800), true);
+  assert.equal(received.length, 1); assert.equal(received[0].sourceText, 'carrito avanza');
+});
+
+test('los resultados parciales repetidos nunca encolan una instrucción', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
+  manager.enable(); const recognition = FakeRecognition.instances[0]; const result = { isFinal: false, 0: { transcript: 'carrito avanza' } };
+  recognition.onresult({ resultIndex: 0, results: [result] }); recognition.onresult({ resultIndex: 0, results: [result] });
+  assert.equal(received.length, 0); assert.equal(manager.state, WAKE_STATES.WAITING);
+});
+
 test('separa carrito de la instrucción siguiente y finaliza tras 800 ms de silencio', () => {
   FakeRecognition.instances = []; const h = harness(); const received = [];
   const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });

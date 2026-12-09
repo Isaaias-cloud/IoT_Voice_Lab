@@ -38,6 +38,6 @@ RECUPERANDO_ESCUCHA → ESPERANDO_CARRITO
 
 ## Ejecución y seguridad
 
-La propuesta se valida contra el catálogo real, bloquea negaciones, ambigüedad, órdenes múltiples y códigos no autorizados. Un movimiento no se envía sin evidencia WSS de dispositivo disponible. El frontend utiliza el contrato REST existente (`id_comando`, `conectado`, `origen`) y no añade llamadas físicas nuevas. `DETENER` invalida la generación en curso, vacía la cola y evita que una respuesta tardía reactive movimiento.
+La propuesta se valida contra el catálogo real, bloquea negaciones, ambigüedad, órdenes múltiples y códigos no autorizados. La interpretación se muestra aunque el dispositivo esté apagado; un movimiento no se envía sin el estado WSS `device_ready`. El frontend utiliza el contrato REST existente (`id_comando`, `conectado`, `origen`) y no añade llamadas físicas nuevas. `DETENER` invalida la generación en curso, vacía la cola y evita que una respuesta tardía reactive movimiento.
 
 La entrega HTTP/WSS se muestra como publicación o entrega; nunca como confirmación de movimiento físico. La expiración del JWT detiene la escucha y devuelve a login tras fallar la renovación rotatoria.

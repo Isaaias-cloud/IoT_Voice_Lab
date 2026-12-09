@@ -36,7 +36,8 @@
       <div class="metric-grid" aria-label="Estado de la conexión">
         <div class="metric-card"><span>API</span><strong id="api-status">Sin verificar</strong></div>
         <div class="metric-card"><span>RDS</span><strong id="rds-status">Sin verificar</strong></div>
-        <div class="metric-card"><span>WSS / dispositivo</span><strong id="wss-status">Desconectado</strong></div>
+        <div class="metric-card"><span>WSS</span><strong id="wss-status">Desconectado</strong></div>
+        <div class="metric-card"><span>Dispositivo</span><strong id="device-status">Desconocido</strong></div>
         <div class="metric-card"><span>IA</span><strong id="ai-status">Groq · sin verificar</strong></div>
       </div>
 
@@ -53,7 +54,7 @@
         <aside class="panel safety-panel" aria-labelledby="safety-title">
           <p class="eyebrow mb-1">SEGURIDAD</p><h2 id="safety-title">Estado de control</h2>
           <p id="vehicle-label" class="text-secondary small">Vehículo autorizado: —</p>
-          <p id="device-status" class="status-line">Dispositivo no verificado</p>
+          <p id="last-wss-event" class="status-line">Último evento WSS: —</p>
           <button id="stop-btn" class="btn btn-danger stop-button" type="button">DETENER</button>
           <p class="small text-secondary mt-3 mb-0">DETENER invalida inmediatamente cualquier interpretación pendiente. La confirmación WSS indica publicación, no ejecución física.</p>
         </aside>

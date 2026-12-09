@@ -100,6 +100,10 @@ La ejecución EC2, configuración de claves, instalación de dependencias/FFprob
 
 La evidencia y las limitaciones están en `docs/ia05-producto-final.md`. No se usaron claves reales, no se realizaron solicitudes de IA, no se conectó hardware y no se modificaron backend, AWS, RDS, ACL, `.env`, Caddy, Vision Lab ni Motion Lab.
 
+## IA05 — Corrección funcional definitiva
+
+**Corrección local completada; publicación pendiente de cierre.** Se corrigieron la pérdida de continuaciones durante `onend`, la presentación tardía de resultados de IA, la separación entre transporte WSS y estado físico, los textos internos de estado y el espacio de transcripción. El estado `device_ready` es ahora el único que habilita movimientos. Informe: `docs/ia05-correccion-funcional.md`.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.

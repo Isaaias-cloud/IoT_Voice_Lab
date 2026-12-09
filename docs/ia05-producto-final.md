@@ -53,7 +53,7 @@ La intención persistente de escucha (`enabled`) no se confunde con la instancia
 
 ## Ejecución segura
 
-Una propuesta debe ser válida, pertenecer al catálogo autorizado y no contener negación, ambigüedad ni múltiples órdenes. Los movimientos se bloquean sin evento `device_connected`; no se envía una segunda solicitud por una respuesta tardía. El comando remoto conserva el contrato existente:
+Una propuesta debe ser válida, pertenecer al catálogo autorizado y no contener negación, ambigüedad ni múltiples órdenes. La interpretación no depende de la conexión física; los movimientos se bloquean sin evento `device_ready` y no se envía una segunda solicitud por una respuesta tardía. El comando remoto conserva el contrato existente:
 
 ```json
 {

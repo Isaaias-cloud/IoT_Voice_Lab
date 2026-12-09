@@ -42,6 +42,6 @@ No se usan claves reales, solicitudes reales a Gemini/Groq, AWS, RDS ni hardware
 
 - SpeechRecognition depende de la implementación y permisos del navegador.
 - La recuperación del motor usa una sola instancia y no inicia una segunda sesión concurrente.
-- La falta de evento `device_connected` bloquea movimientos; `DETENER` sigue siendo una acción independiente de seguridad.
+- Sólo `device_ready` habilita movimientos; `device_connected` indica conexión sin handshake completo. `DETENER` sigue siendo una acción independiente de seguridad.
 - Un evento WSS o HTTP 2xx no garantiza movimiento físico.
 - No se modifican `.env`, ACL, servicios, Caddy, EC2, RDS, firmware, Vision Lab ni Motion Lab.
