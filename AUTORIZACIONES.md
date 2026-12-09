@@ -31,3 +31,4 @@
 | 2026-12-08 | Corrección local IA-03.6.7 de scripts, pruebas ACL aisladas, regeneración de manifiesto y documentación | AUTORIZADA por IA-03.6.7 | Scripts corregidos; paquete `deploy_voice_ia0365` 22/22; sin producción |
 | 2026-12-08 | Ejecución EC2, cambios ACL/.env, claves reales, instalación, reinicio, rollback productivo o despliegue | NO AUTORIZADA | Detenerse antes de producción |
 | 2026-12-08 | Finalización local IA04, sincronización frontend, parche reproducible del backend, pruebas, commit y publicación en el `origin` GitHub existente | AUTORIZADA por la solicitud IA04 | Sin cambios AWS/RDS/hardware; sin claves reales ni force push |
+| 2026-12-08 | Push normal de `main` y verificación HTTPS de GitHub Pages y recursos publicados | REALIZADA bajo IA04 | `0a9c3a4..cb74b11`; HTML/CSS/JS/favicon HTTP 200 |

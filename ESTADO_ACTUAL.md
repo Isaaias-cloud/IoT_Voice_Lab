@@ -36,7 +36,7 @@ La implementación local IA-03.5 quedó preparada, pero no se considera desplieg
 
 ## IA-04 — Publicación y cierre
 
-**En curso.** Se sincronizaron localmente las correcciones de frontend, renovación JWT, proveedor Groq predeterminado, documentación y pruebas. El parche del backend principal quedó preparado sin modificar el repositorio externo. Falta crear el commit IA04, hacer push al `origin` existente y verificar GitHub Pages.
+**Completada con observaciones.** El commit de publicación `cb74b11` fue enviado a `origin/main` sin force push. GitHub Pages responde HTTP 200 en `https://isaaias-cloud.github.io/IoT_Voice_Lab/` y sirven HTML, CSS, JavaScript y favicon. El backend principal no fue modificado desde esta workspace; sus correcciones verificadas quedan en `docs/ia04-backend-production-sync.patch` para aplicación controlada en el repositorio externo.
 
 ## IA-03.4 — Integración simplificada
 
