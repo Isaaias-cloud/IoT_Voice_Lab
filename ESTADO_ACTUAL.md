@@ -68,6 +68,12 @@ Informe: `docs/ia03-6-1-correccion-diagnostico-ec2.md`.
 
 Informe: `docs/ia03-6-3-compatibilidad-produccion.md`.
 
+## IA-03.6.4 — Comparación controlada de `main.py` productivo
+
+**Comparación completada; integración y ACL detenidas.** La copia productiva de `app/main.py` coincide con el SHA esperado. Es funcionalmente igual al backend actualizado salvo que no registra `demo_remote` ni `voice`; conserva CORS, redacción de logs, middleware, health, health DB, excepciones y WebSocket. La propuesta agrega únicamente `voice` y no reintroduce `demo_remote`. Se detectó que `configure-voice-keys.ps1` escribe `.env` en el mismo path y no restaura ante cualquier fallo posterior, por lo que requiere corrección transaccional antes de uso. No se modificó código funcional, paquete, ACL, `.env` ni producción.
+
+Informe: `docs/ia03-6-4-comparacion-main-produccion.md`.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.

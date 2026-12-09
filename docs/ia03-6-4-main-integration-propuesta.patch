@@ -1,0 +1,13 @@
+--- a/app/main.py  (C productivo, e43d8116...)
++++ b/app/main.py  (propuesta no aplicada)
+@@
+     movimientos_config,
+     me,
+     owner_demos,
++    voice,
+     vehiculos,
+ )
+@@
+ app.include_router(owner_demos.router)
+ app.include_router(auth.router)
++app.include_router(voice.router)
