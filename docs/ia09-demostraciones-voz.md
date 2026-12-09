@@ -85,6 +85,16 @@ No se declara verificada la ejecución real en Chrome, el cliente WSS externo ni
 
 ## Publicación
 
-Commit funcional local: `841b220` (`feat: add controlled voice demonstrations`).
+Commit funcional publicado en `origin/main`: `841b220` (`feat: add controlled voice demonstrations`).
 
-El commit documental y la publicación en `origin/main` quedan pendientes de la verificación final de GitHub Pages.
+Commit documental inicial publicado en `origin/main`: `5dcde4f` (`docs: record IA09 controlled voice demonstrations`).
+
+GitHub Pages verificado por HTTP de solo lectura, con caché invalidada:
+
+- índice: HTTP 200, contiene `demo-status`;
+- `assets/js/app.js`: HTTP 200, importa `demo-runner.js`;
+- `assets/js/demo-runner.js`: HTTP 200, contiene la secuencia fija;
+- `assets/js/wake-word-manager.js`: HTTP 200;
+- `assets/css/styles.css`: HTTP 200, contiene `demo-status`.
+
+La comprobación no realizó login, solicitudes de voz, comandos REST, conexiones WSS ni movimientos.
