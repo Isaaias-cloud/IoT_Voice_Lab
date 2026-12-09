@@ -74,6 +74,13 @@ test('espera hasta cinco segundos por una instrucción y no emite texto sin acti
   final(recognition, 1, 'avanza'); assert.equal(count, 0);
 });
 
+test('el tiempo máximo descarta una captura incompleta y nunca queda capturando', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
+  manager.enable(); const recognition = FakeRecognition.instances[0]; final(recognition, 0, 'Carrito');
+  assert.equal(manager.state, WAKE_STATES.LISTENING); assert.equal(h.run(8000), true); assert.equal(received.length, 0); assert.equal(manager.state, WAKE_STATES.WAITING);
+});
+
 test('disable evita cualquier reinicio posterior', () => {
   FakeRecognition.instances = []; const h = harness(); const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule });
   manager.enable(); const recognition = FakeRecognition.instances[0]; recognition.onend(); manager.disable(); assert.equal(h.timers.size, 0); h.run(250); assert.equal(recognition.startCount, 1); assert.equal(manager.state, WAKE_STATES.DISABLED);

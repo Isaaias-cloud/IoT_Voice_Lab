@@ -32,4 +32,4 @@ Las pruebas Python auxiliares y las comprobaciones de Pages se reportan con su s
 
 ## Corrección funcional IA05
 
-La regresión específica del navegador se reprodujo con mocks: resultado final seguido de `onend`, `carrito` e instrucción en eventos distintos, reinicio y deduplicación. El resultado actual es 24/24 frontend y 12/12 Python. El detalle causal está en [ia05-correccion-funcional.md](ia05-correccion-funcional.md).
+La regresión específica del navegador se reprodujo con mocks: resultado final seguido de `onend`, `carrito` e instrucción en eventos distintos, reinicio, deduplicación, vencimiento de captura y una solicitud multipart única a `/voice/interpret`. El resultado actual es 27/27 frontend y 12/12 Python. El detalle causal está en [ia05-correccion-funcional.md](ia05-correccion-funcional.md).

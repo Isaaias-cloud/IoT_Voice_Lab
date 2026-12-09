@@ -82,7 +82,7 @@ function displayResult(proposal, result) {
 async function executeInstruction(item, generation) {
   if (generation !== processingGeneration || !authenticated) return;
   wakeWord.setState(WAKE_STATES.PROCESSING); setStatus('recording-status', 'Interpretando con Groq…'); setStatus('ai-status', 'Groq · interpretando'); log.add('info', 'voice_ai_request', { chars: item.sourceText.length, provider: PROVIDER, vehicle: selectedVehicle });
-  let raw; try { raw = await ai.interpretText(item.sourceText, PROVIDER, selectedVehicle); } catch (error) { if (generation === processingGeneration) { setStatus('ai-status', 'Groq · error'); setStatus('recording-status', error.message); wakeWord.setState(WAKE_STATES.ERROR); log.add('error', 'voice_ai_error'); } return; }
+  let raw; try { raw = await ai.interpretText(item.sourceText, PROVIDER, selectedVehicle); log.add('info', 'voice_ai_response', { hasProposal: Boolean(raw && typeof raw === 'object'), vehicle: selectedVehicle }); } catch (error) { if (generation === processingGeneration) { setStatus('ai-status', 'Groq · error'); setStatus('recording-status', error.message); wakeWord.setState(WAKE_STATES.ERROR); log.add('error', 'voice_ai_error'); } return; }
   if (generation !== processingGeneration) return;
   const proposal = validateProposal(raw, catalog.list);
   log.add('info', 'voice_ai_validation', { valid: Boolean(proposal?.valido), code: proposal?.codigo ?? null });

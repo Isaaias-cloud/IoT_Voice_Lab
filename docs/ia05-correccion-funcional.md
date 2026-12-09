@@ -68,7 +68,7 @@ Se añadió `assets/js/ws-state.js` con estados independientes:
 | Caso | Resultado |
 |---|---:|
 | `npm run check` | APROBADO |
-| Suite frontend completa | 25/25 aprobadas |
+| Suite frontend completa | 27/27 aprobadas |
 | Python auxiliar `voice-api/tests` | 12/12 aprobadas |
 | `carrito avanza` final | APROBADO |
 | `onend` inmediato tras final | APROBADO |
@@ -78,12 +78,16 @@ Se añadió `assets/js/ws-state.js` con estados independientes:
 | Una única captura para IA | APROBADO |
 | Comando visible antes del bloqueo físico | APROBADO por flujo aislado |
 | Dispositivo desconectado/no preparado | APROBADO |
+| Tiempo máximo de captura e incompleta | APROBADO |
+| Transporte real de prueba a `/voice/interpret` | APROBADO; exactamente una solicitud |
 | Segunda instrucción sin clic manual | APROBADO |
 | WSS separado de estado de dispositivo | APROBADO |
 | 30 instrucciones consecutivas | APROBADO |
 | Solicitudes reales a Groq, RDS o movimiento | NO EJECUTADAS |
 
 La visualización automatizada de escritorio/celular quedó limitada porque el navegador de verificación no permite abrir páginas `localhost` ni `file:`. La evidencia estática de CSS confirma layout `100dvh`, métricas compactas, transcripción con scroll interno y media queries para móvil/landscape; se requiere una revisión manual en Chrome para una evidencia visual real.
+
+Las aserciones estáticas adicionales confirmaron que los paneles no usan `overflow:hidden`, que la voz usa CSS Grid con fila flexible y que sólo `.transcript-box` usa desplazamiento interno.
 
 ## Publicación
 

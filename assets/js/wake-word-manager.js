@@ -22,21 +22,22 @@ export class WakeWordManager {
     RecognitionImpl = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition,
     onState = () => {}, onTranscript = () => {}, onCapture = () => {}, onInstruction = () => {},
     onInfo = () => {}, onError = () => {}, onDiagnostic = () => {}, schedule = setTimeout, cancelSchedule = clearTimeout,
-    silenceMs = 800, activationWaitMs = 5000, instructionTimeoutMs = 8000, restartDelayMs = 250, finalDedupMs = 2000,
+    silenceMs = 800, activationWaitMs = 5000, maxCaptureMs = 8000, restartDelayMs = 250, finalDedupMs = 2000,
   } = {}) {
     this.RecognitionImpl = RecognitionImpl; this.onState = onState; this.onTranscript = onTranscript;
     this.onCapture = onCapture; this.onInstruction = onInstruction; this.onInfo = onInfo; this.onError = onError; this.onDiagnostic = onDiagnostic;
     this.schedule = schedule; this.cancelSchedule = cancelSchedule; this.silenceMs = silenceMs; this.activationWaitMs = activationWaitMs;
-    this.instructionTimeoutMs = instructionTimeoutMs; this.restartDelayMs = restartDelayMs; this.finalDedupMs = finalDedupMs;
+    this.maxCaptureMs = maxCaptureMs; this.restartDelayMs = restartDelayMs; this.finalDedupMs = finalDedupMs;
     this.recognition = null; this.enabled = false; this.mode = 'unavailable'; this.state = WAKE_STATES.DISABLED;
-    this.captureParts = []; this.captureSource = []; this.captureActive = false; this.activationTimer = null; this.silenceTimer = null;
-    this.instructionTimer = null; this.restartTimer = null; this.recentFinals = new Map(); this.starting = false;
+    this.captureParts = []; this.captureSource = []; this.captureActive = false; this.captureStartedAt = 0;
+    this.activationTimer = null; this.silenceTimer = null; this.captureDeadlineTimer = null; this.restartTimer = null;
+    this.recentFinals = new Map(); this.starting = false;
   }
   setState(state, details = {}) { this.state = state; this.onState({ state, mode: this.mode, ...details }); }
   diagnose(event, details = {}) { this.onDiagnostic({ event, ...details }); }
   clearTimer(name) { if (this[name] !== null) this.cancelSchedule(this[name]); this[name] = null; }
-  clearCaptureTimers() { this.clearTimer('activationTimer'); this.clearTimer('silenceTimer'); this.clearTimer('instructionTimer'); }
-  resetCapture() { this.captureParts = []; this.captureSource = []; this.captureActive = false; this.clearCaptureTimers(); }
+  clearCaptureTimers() { this.clearTimer('activationTimer'); this.clearTimer('silenceTimer'); this.clearTimer('captureDeadlineTimer'); }
+  resetCapture() { this.captureParts = []; this.captureSource = []; this.captureActive = false; this.captureStartedAt = 0; this.clearCaptureTimers(); }
 
   enable() {
     if (this.enabled) return { mode: this.mode };
@@ -62,7 +63,7 @@ export class WakeWordManager {
         const result = event.results[index]; const text = result?.[0]?.transcript || '';
         if (!text) continue;
         this.onTranscript(text, !result.isFinal);
-        this.diagnose(result.isFinal ? 'result_final' : 'result_partial', { index, chars: text.length });
+        this.diagnose(result.isFinal ? 'result_final_received' : 'result_partial_received', { index, chars: text.length });
         if (result?.isFinal) this.handleFinal(text, index);
       }
     };
@@ -101,12 +102,18 @@ export class WakeWordManager {
     this.recentFinals.set(key, now); if (this.recentFinals.size > 200) this.recentFinals = new Map([...this.recentFinals].slice(-100));
     this.handleTranscript(normalized);
   }
+  beginCapture() {
+    if (this.captureActive) return;
+    this.captureActive = true; this.captureStartedAt = Date.now(); this.setState(WAKE_STATES.LISTENING); this.diagnose('capture_started');
+    this.captureDeadlineTimer = this.schedule(() => this.finishCapture('tiempo-maximo-de-captura'), this.maxCaptureMs);
+    this.diagnose('capture_max_timer_started', { milliseconds: this.maxCaptureMs });
+  }
   handleTranscript(value) {
     if (!this.enabled || !value) return; const text = normalizeUtterance(value); if (!text) return;
     const wake = extractWakeInstruction(text);
     if (!this.captureActive) {
       if (![WAKE_STATES.WAITING, WAKE_STATES.RECOVERING].includes(this.state) || !wake.detected) return;
-      this.captureActive = true; this.setState(WAKE_STATES.LISTENING); this.diagnose('wake_detected');
+      this.beginCapture();
       if (wake.instruction) this.addCapture(wake.instruction, text);
       else this.activationTimer = this.schedule(() => this.finishCapture('tiempo-de-activacion-agotado'), this.activationWaitMs);
       return;
@@ -115,17 +122,20 @@ export class WakeWordManager {
     this.addCapture(wake.detected ? wake.instruction : text, text);
   }
   addCapture(instruction, source) {
-    if (instruction) this.captureParts.push(normalizeUtterance(instruction)); this.captureSource.push(normalizeUtterance(source));
-    this.clearTimer('activationTimer'); if (this.instructionTimer === null) this.instructionTimer = this.schedule(() => this.finishCapture('tiempo-de-instruccion-agotado'), this.instructionTimeoutMs);
-    this.clearTimer('silenceTimer'); this.silenceTimer = this.schedule(() => this.finishCapture('silencio'), this.silenceMs);
-    const instructionText = normalizeUtterance(this.captureParts.join(' ')); this.diagnose('capture_updated', { chars: instructionText.length });
-    this.onCapture({ instruction: instructionText, sourceText: normalizeUtterance(`carrito ${instructionText}`) });
+    const segment = normalizeUtterance(instruction); if (!segment) return false;
+    const previous = this.captureParts[this.captureParts.length - 1];
+    if (segment === previous) { this.diagnose('capture_duplicate_ignored', { chars: segment.length }); return false; }
+    this.captureParts.push(segment); this.captureSource.push(normalizeUtterance(source)); this.clearTimer('activationTimer');
+    if (this.silenceTimer !== null) { this.clearTimer('silenceTimer'); this.diagnose('silence_timer_reset', { chars: segment.length }); }
+    this.silenceTimer = this.schedule(() => this.finishCapture('silencio'), this.silenceMs); this.diagnose('silence_timer_started', { milliseconds: this.silenceMs });
+    const instructionText = normalizeUtterance(this.captureParts.join(' ')); this.onCapture({ instruction: instructionText, sourceText: normalizeUtterance(`carrito ${instructionText}`) });
+    return true;
   }
   finishCapture(reason) {
     this.clearCaptureTimers(); const instruction = normalizeUtterance(this.captureParts.join(' '));
     const sourceText = normalizeUtterance(`carrito ${instruction}`); this.resetCapture();
-    if (!instruction) { this.setState(WAKE_STATES.WAITING, { reason }); return; }
-    this.diagnose('capture_finalized', { chars: instruction.length }); this.setState(WAKE_STATES.PROCESSING, { reason }); this.onInstruction({ instruction, sourceText, mode: this.mode });
+    if (!instruction) { this.diagnose('capture_discarded', { reason }); this.setState(WAKE_STATES.WAITING, { reason }); return; }
+    this.diagnose('capture_finished', { reason, chars: instruction.length }); this.setState(WAKE_STATES.PROCESSING, { reason }); this.onInstruction({ instruction, sourceText, mode: this.mode });
   }
   setProposalPending() { this.setState(WAKE_STATES.PROCESSING); }
   setExecuting() { this.setState(WAKE_STATES.EXECUTING); }
