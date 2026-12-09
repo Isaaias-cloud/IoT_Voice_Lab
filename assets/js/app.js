@@ -9,11 +9,12 @@ import { validateProposal } from './proposal-validator.js';
 import { WakeWordManager, WAKE_STATES } from './wake-word-manager.js';
 import { WsClient } from './ws-client.js';
 import { initialDeviceState, reduceDeviceState } from './ws-state.js';
+import { DemoRunner, detectDemoIntent, isStopIntent } from './demo-runner.js';
 
 const $ = id => document.getElementById(id); const PROVIDER = 'groq'; const log = new EventLog();
 let selectedVehicle = null; let vehicles = []; let catalog = { list: [], byCode: new Map() };
 let controller = null; let wakeWord = null; let deviceState = initialDeviceState(); let wssConnected = false; let commandQueue = [];
-let processing = false; let processingGeneration = 0; let authenticated = false; let wssActivity = [];
+let processing = false; let processingGeneration = 0; let authenticated = false; let wssActivity = []; let demoRunner = null;
 
 const api = new ApiClient({ token: () => session.accessToken, enabled: false, onTrace: () => {} });
 const session = new AuthSession({ api });
@@ -28,7 +29,10 @@ function renderConnectivity() {
 }
 function handleWssTransportState(state) {
   wssConnected = state === 'connected';
-  if (!wssConnected) deviceState = { ...deviceState, connected: false, ready: false, status: 'desconocido' };
+  if (!wssConnected) {
+    deviceState = { ...deviceState, connected: false, ready: false, status: 'desconocido' };
+    if (demoRunner?.active) void cancelActiveDemo('WSS desconectado');
+  }
   renderConnectivity();
 }
 function handleWsEvent(event) {
@@ -39,6 +43,10 @@ function handleWsEvent(event) {
     setStatus('last-result', event.entregado === true ? 'Publicado mediante WSS; entrega al transporte informada; confirmación física pendiente.' : 'Publicado mediante WSS; comando no entregado al dispositivo.');
   }
   if (event.event === 'estado_ack') setStatus('last-result', event.valido === true ? 'ACK del dispositivo recibido; no prueba movimiento físico.' : 'ACK del dispositivo rechazado.');
+  if (event.event === 'nuevo_movimiento' && event.origen === 'DEMO') {
+    const step = Number(event.paso); const total = Number(event.total);
+    if (Number.isInteger(step) && Number.isInteger(total)) setStatus('demo-status', `Demostración del backend · paso ${step}/${total}.`);
+  }
 }
 function commandFromEvent(event) {
   const id = Number(event.id_comando ?? event.registro?.id_comando); const code = Number(event.codigo ?? event.registro?.codigo);
@@ -62,8 +70,34 @@ function setWakeUi({ state, reason } = {}) {
   if (reason) log.add('info', `wake:${state || 'estado'}`, { reason });
 }
 function setStatus(id, value) { const element = $(id); if (element) element.textContent = value; }
+function handleDemoState(state) {
+  if (state.active) {
+    const progress = state.step ? ` · paso ${state.step}/${state.total}` : '';
+    setStatus('demo-status', `${state.name}${progress}`); setStatus('recording-status', 'Demostración activa; di “carrito detente” para cancelarla.');
+    if (wakeWord?.enabled) wakeWord.setExecuting({ interruptible: true });
+    return;
+  }
+  if (state.phase === 'completed') {
+    setStatus('demo-status', `${state.name} · completada.`); setStatus('recording-status', 'Demostración finalizada; escucha continua activa.');
+  } else if (state.phase === 'cancelled') {
+    setStatus('demo-status', `${state.name || 'Demostración'} · cancelada (${state.reason}).`); setStatus('recording-status', 'Demostración cancelada; escucha continua activa.');
+  } else if (state.phase === 'error') {
+    setStatus('demo-status', `${state.name || 'Demostración'} · error controlado.`); setStatus('recording-status', state.error || 'No se completó la demostración.');
+  }
+  if (wakeWord?.enabled) wakeWord.ready();
+}
+async function sendDemoCommand({ command, signal } = {}) {
+  if (!authenticated || !selectedVehicle) throw new Error('La sesión remota no está disponible.');
+  return api.command(selectedVehicle, { id_comando: command.id_comando, conectado: Boolean(deviceState.connected), origen: 'DEMO_VOZ' }, { signal });
+}
+async function sendDemoStop({ signal } = {}) {
+  const command = catalog.byCode.get(CONFIG.stopCode);
+  if (!command) throw new Error('DETENER no está disponible en el catálogo autorizado.');
+  return api.command(selectedVehicle, { id_comando: command.id_comando, conectado: Boolean(deviceState.connected), origen: 'DETENER' }, { signal });
+}
+demoRunner = new DemoRunner({ sendCommand: sendDemoCommand, sendStop: sendDemoStop, onState: handleDemoState });
 function showApp(label) { $('auth-screen').classList.add('d-none'); $('app-screen').classList.remove('d-none'); $('user-label').textContent = label; setStatus('ai-status', 'Groq · configurado'); renderConnectivity(); setWakeUi({ state: WAKE_STATES.DISABLED }); }
-function showLogin(message = 'Se requiere una sesión autorizada.') { $('app-screen').classList.add('d-none'); $('auth-screen').classList.remove('d-none'); $('auth-status').textContent = message; }
+function showLogin(message = 'Se requiere una sesión autorizada.') { $('app-screen').classList.add('d-none'); $('auth-screen').classList.remove('d-none'); $('auth-status').textContent = message; setStatus('demo-status', 'Sin demostración activa.'); }
 async function loadVehicles() {
   vehicles = await api.vehicles(); if (!vehicles.length) throw new Error('La sesión no tiene vehículos autorizados.');
   selectedVehicle = Number(vehicles[0].id_vehiculo); await loadVehicle(selectedVehicle);
@@ -88,7 +122,7 @@ async function remoteLogin(event) {
     showApp(profile.nombre || profile.email); await loadVehicles(); await refreshDiagnostics(); ws.connect();
   } catch (error) { api.enabled = false; ai.enabled = false; authenticated = false; setStatus('auth-status', error.message || 'No se pudo iniciar sesión.'); }
 }
-function expireSession() { if (!authenticated) return; authenticated = false; processingGeneration += 1; commandQueue = []; wakeWord?.disable(); ai.enabled = false; api.enabled = false; ws.disconnect(); showLogin('La sesión expiró. Inicia sesión de nuevo.'); }
+function expireSession() { if (!authenticated) return; void cancelActiveDemo('sesión expirada'); authenticated = false; processingGeneration += 1; commandQueue = []; wakeWord?.disable(); ai.enabled = false; api.enabled = false; ws.disconnect(); showLogin('La sesión expiró. Inicia sesión de nuevo.'); }
 
 function displayInstruction(text) { setStatus('transcript-value', text); setStatus('last-instruction', text); }
 function displayResult(proposal, result) {
@@ -96,14 +130,28 @@ function displayResult(proposal, result) {
   const accepted = result?.entregado === false ? 'Enviado al backend; entrega no reportada.' : 'Enviado al backend; esperando publicación WSS.';
   setStatus('last-result', accepted); setStatus('recording-status', proposal.codigo === CONFIG.stopCode ? 'DETENER enviado.' : 'Comando enviado; espera confirmación WSS.');
 }
+async function startVoiceDemo(intent, generation) {
+  if (demoRunner.active) { setStatus('demo-status', 'Ya hay una demostración en ejecución.'); return; }
+  if (!wssConnected) { setStatus('demo-status', `${intent.name} bloqueada: WSS desconectado.`); setStatus('last-result', 'Demostración no enviada.'); return; }
+  setStatus('last-command', 'DEMOSTRACIÓN'); setStatus('last-result', 'Secuencia fija autorizada; preparación…');
+  try {
+    const result = await demoRunner.start({ catalog, connected: deviceState.connected });
+    if (generation !== processingGeneration || result?.cancelled) return;
+    setStatus('last-result', 'Demostración publicada mediante REST y WSS.');
+  } catch (error) {
+    if (generation === processingGeneration) { setStatus('demo-status', `${intent.name} no iniciada.`); setStatus('last-result', error.message); setStatus('recording-status', 'No se ejecutó la demostración.'); }
+  }
+}
 async function executeInstruction(item, generation) {
   if (generation !== processingGeneration || !authenticated) return;
+  displayInstruction(item.sourceText);
+  const demoIntent = detectDemoIntent(item.sourceText);
+  if (demoIntent) { await startVoiceDemo(demoIntent, generation); return; }
   wakeWord.setState(WAKE_STATES.PROCESSING); setStatus('recording-status', 'Interpretando con Groq…'); setStatus('ai-status', 'Groq · interpretando'); log.add('info', 'voice_ai_request', { chars: item.sourceText.length, provider: PROVIDER, vehicle: selectedVehicle });
   let raw; try { raw = await ai.interpretText(item.sourceText, PROVIDER, selectedVehicle); log.add('info', 'voice_ai_response', { hasProposal: Boolean(raw && typeof raw === 'object'), vehicle: selectedVehicle }); } catch (error) { if (generation === processingGeneration) { setStatus('ai-status', 'Groq · error'); setStatus('recording-status', error.message); wakeWord.setState(WAKE_STATES.ERROR); log.add('error', 'voice_ai_error'); } return; }
   if (generation !== processingGeneration) return;
   const proposal = validateProposal(raw, catalog.list);
   log.add('info', 'voice_ai_validation', { valid: Boolean(proposal?.valido), code: proposal?.codigo ?? null });
-  displayInstruction(item.sourceText);
   if (!proposal?.valido) { setStatus('ai-status', 'Groq · respuesta rechazada'); setStatus('last-command', 'No identificado'); setStatus('last-result', 'Instrucción no válida o ambigua; no se envió comando.'); wakeWord.ready(); return; }
   const commandName = catalog.byCode.get(proposal.codigo)?.nombre || `código ${proposal.codigo}`;
   setStatus('ai-status', 'Groq · interpretación verificada'); setStatus('last-command', commandName); setStatus('last-result', 'Interpretado correctamente; ejecución pendiente.'); controller.setProposal(proposal);
@@ -119,8 +167,22 @@ async function processQueue() {
   try { while (commandQueue.length && authenticated) { const item = commandQueue.shift(); await executeInstruction(item, processingGeneration); } }
   finally { processing = false; if (authenticated && wakeWord?.enabled && wakeWord.state !== WAKE_STATES.ERROR) wakeWord.ready(); }
 }
-function enqueueInstruction(item) { if (!authenticated || !ai.enabled) return; commandQueue.push(item); displayInstruction(item.sourceText); log.add('info', 'voice_instruction_queued', { chars: item.sourceText.length }); processQueue(); }
+async function cancelActiveDemo(reason) {
+  if (!demoRunner?.active) return false;
+  processingGeneration += 1; commandQueue = []; controller?.cancelProposal();
+  try { return await demoRunner.cancel(reason); }
+  catch (error) { setStatus('demo-status', 'Demostración cancelada con error de transporte.'); log.add('error', 'demo_cancel_error'); return false; }
+}
+function enqueueInstruction(item) {
+  if (!authenticated || !ai.enabled) return;
+  if (demoRunner?.active) {
+    if (isStopIntent(item.sourceText)) { void stop(); return; }
+    setStatus('recording-status', 'Demostración activa; solo se acepta “carrito detente”.'); return;
+  }
+  commandQueue.push(item); displayInstruction(item.sourceText); log.add('info', 'voice_instruction_queued', { chars: item.sourceText.length }); processQueue();
+}
 async function stop() {
+  if (demoRunner?.active) { await cancelActiveDemo('DETENER'); setStatus('last-command', 'DETENER'); setStatus('last-result', 'Demostración detenida mediante REST y WSS.'); if (wakeWord?.enabled) wakeWord.ready(); return; }
   processingGeneration += 1; commandQueue = []; controller?.cancelProposal(); if (!authenticated || !controller) return;
   wakeWord.setExecuting(); setStatus('recording-status', 'Enviando DETENER…');
   try { const result = await controller.stop(); setStatus('last-command', 'DETENER'); setStatus('last-result', result?.entregado === true ? 'DETENER entregado al transporte.' : 'DETENER publicado; confirmación pendiente.'); }
@@ -138,7 +200,7 @@ wakeWord = new WakeWordManager({
 });
 
 $('login-form').addEventListener('submit', remoteLogin);
-$('wake-btn').addEventListener('click', () => { if (wakeWord.enabled) wakeWord.disable(); else if (authenticated) wakeWord.enable(); });
+$('wake-btn').addEventListener('click', () => { if (wakeWord.enabled) { if (demoRunner?.active) void cancelActiveDemo('micrófono desactivado'); wakeWord.disable(); } else if (authenticated) wakeWord.enable(); });
 $('stop-btn').addEventListener('click', stop);
-$('logout-btn').addEventListener('click', async () => { wakeWord.disable(); ws.disconnect(); try { await session.logout(); } finally { authenticated = false; api.enabled = false; ai.enabled = false; showLogin('Sesión cerrada.'); } });
-$('vehicle-select').addEventListener('change', async event => { try { wakeWord.disable(); await loadVehicle(Number(event.target.value)); $('vehicle-label').textContent = `Vehículo autorizado: ${event.target.selectedOptions[0]?.textContent || event.target.value}`; } catch (error) { setStatus('last-result', error.message); } });
+$('logout-btn').addEventListener('click', async () => { await cancelActiveDemo('cierre de sesión'); wakeWord.disable(); ws.disconnect(); try { await session.logout(); } finally { authenticated = false; api.enabled = false; ai.enabled = false; showLogin('Sesión cerrada.'); } });
+$('vehicle-select').addEventListener('change', async event => { try { await cancelActiveDemo('cambio de vehículo'); wakeWord.disable(); await loadVehicle(Number(event.target.value)); $('vehicle-label').textContent = `Vehículo autorizado: ${event.target.selectedOptions[0]?.textContent || event.target.value}`; } catch (error) { setStatus('last-result', error.message); } });

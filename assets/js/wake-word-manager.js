@@ -36,7 +36,7 @@ export class WakeWordManager {
     this.recognition = null; this.enabled = false; this.mode = 'unavailable'; this.state = WAKE_STATES.DISABLED;
     this.captureParts = []; this.captureSource = []; this.captureActive = false; this.captureStartedAt = 0;
     this.activationTimer = null; this.silenceTimer = null; this.captureDeadlineTimer = null; this.restartTimer = null;
-    this.recentFinals = new Map(); this.starting = false;
+    this.recentFinals = new Map(); this.starting = false; this.interruptible = false;
   }
   setState(state, details = {}) { this.state = state; this.onState({ state, mode: this.mode, ...details }); }
   diagnose(event, details = {}) { this.onDiagnostic({ event, ...details }); }
@@ -117,7 +117,9 @@ export class WakeWordManager {
     if (!this.enabled || !value) return; const text = normalizeUtterance(value); if (!text) return;
     const wake = extractWakeInstruction(text);
     if (!this.captureActive) {
-      if (![WAKE_STATES.WAITING, WAKE_STATES.RECOVERING].includes(this.state) || !wake.detected) return;
+      const canStart = [WAKE_STATES.WAITING, WAKE_STATES.RECOVERING].includes(this.state)
+        || (this.state === WAKE_STATES.EXECUTING && this.interruptible);
+      if (!canStart || !wake.detected) return;
       this.beginCapture();
       if (wake.instruction) this.addCapture(wake.instruction, text);
       else this.activationTimer = this.schedule(() => this.finishCapture('tiempo-de-activacion-agotado'), this.activationWaitMs);
@@ -143,6 +145,6 @@ export class WakeWordManager {
     this.diagnose('capture_finished', { reason, chars: instruction.length }); this.setState(WAKE_STATES.PROCESSING, { reason }); this.onInstruction({ instruction, sourceText, mode: this.mode });
   }
   setProposalPending() { this.setState(WAKE_STATES.PROCESSING); }
-  setExecuting() { this.setState(WAKE_STATES.EXECUTING); }
-  ready() { if (this.enabled) this.setState(WAKE_STATES.WAITING); }
+  setExecuting({ interruptible = false } = {}) { this.interruptible = Boolean(interruptible); this.setState(WAKE_STATES.EXECUTING); }
+  ready() { this.interruptible = false; if (this.enabled) this.setState(WAKE_STATES.WAITING); }
 }

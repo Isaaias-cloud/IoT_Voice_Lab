@@ -38,6 +38,13 @@ test('mantiene una instancia, reinicia tras onend y escucha durante interpretaci
   assert.equal(FakeRecognition.instances.length, 1); assert.equal(recognition.startCount, 2); assert.ok(states.includes(WAKE_STATES.RECOVERING));
 });
 
+test('permite capturar DETENER durante una demostración interruptible', () => {
+  FakeRecognition.instances = []; const h = harness(); const received = [];
+  const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
+  manager.enable(); const recognition = FakeRecognition.instances[0]; manager.setExecuting({ interruptible: true }); final(recognition, 0, 'Carrito detente'); assert.equal(h.run(800), true);
+  assert.equal(received[0].sourceText, 'carrito detente');
+});
+
 test('onend inmediatamente después de un resultado final no pierde la instrucción', () => {
   FakeRecognition.instances = []; const h = harness(); const received = [];
   const manager = new WakeWordManager({ RecognitionImpl: FakeRecognition, schedule: h.schedule, cancelSchedule: h.cancelSchedule, onInstruction: item => received.push(item) });
