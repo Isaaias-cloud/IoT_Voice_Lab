@@ -24,3 +24,5 @@
 | 2026-12-08 | Instalación de `python-multipart`, obtención/configuración de FFprobe, copia de archivos, reinicio o despliegue | NO AUTORIZADA en esta fase | Detenido antes de producción |
 | 2026-12-08 | Comparación controlada local de `main.py` productivo y preparación de diff mínimo | AUTORIZADA por IA-03.6.4 | SHA verificado; diff no aplicado; sin AWS ni cambios funcionales |
 | 2026-12-08 | Integración del endpoint, corrección ACL, modificación `.env`, instalación, reinicio o despliegue | NO AUTORIZADA en esta fase | Solo propuesta y validaciones pendientes |
+| 2026-12-08 | Integración local IA-03.6.5, corrección de scripts, pruebas, paquete `deploy_voice_ia0365` y commits locales | AUTORIZADA por IA-03.6.5 | Sin AWS/RDS/GitHub/hardware; producción intacta |
+| 2026-12-08 | Instalación, modificación ACL/.env, reinicio FastAPI, Caddy, proveedores Gemini/Groq o despliegue | NO AUTORIZADA | Detenerse antes de producción |

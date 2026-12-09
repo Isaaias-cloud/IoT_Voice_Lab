@@ -61,7 +61,7 @@ try {
     $alteredPackage = Join-Path $tempRoot 'package'
     Copy-Item -LiteralPath $PackagePath -Destination $alteredPackage -Recurse -Force
     Add-Content -LiteralPath (Join-Path $alteredPackage 'README.md') -Value "`nfixture-altered"
-    Remove-Item -LiteralPath (Join-Path $alteredPackage 'install-local.ps1') -Force
+    Remove-Item -LiteralPath (Join-Path $alteredPackage 'requirements.txt') -Force
     $alteredOutput = Invoke-Diagnostic $alteredPackage $BackendPath $BaselinePath $python
     Assert-True ($alteredOutput -match 'PACKAGE_HASH_MISMATCH') 'Detecta paquete alterado'
     Assert-True ($alteredOutput -match 'PACKAGE_FILE_MISSING') 'Detecta archivo faltante del paquete'

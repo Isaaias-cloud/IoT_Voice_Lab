@@ -6,7 +6,8 @@ param(
     [string] $PackagePath = 'C:\deploy_voice_ia035',
     [string] $TaskName = 'FastAPI_IoT',
     [string] $PythonPath = '',
-    [string] $HealthBaseUrl = 'http://127.0.0.1:8000'
+    [string] $HealthBaseUrl = 'http://127.0.0.1:8000',
+    [string] $LegacyEnvPath = 'C:\python-apis.env'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,10 +68,17 @@ if (-not (Test-Path -LiteralPath $PackagePath -PathType Container)) { throw "No 
 if ($BackupRoot.TrimEnd('\') -eq $BackendPath.TrimEnd('\') -or $BackupRoot.StartsWith($BackendPath.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
     throw 'BackupRoot debe estar fuera de BackendPath.'
 }
+if (-not (Test-Path -LiteralPath $BackupRoot -PathType Container)) { throw "No existe BackupRoot: $BackupRoot; no se creará antes de validar sus ACL." }
+if ((Get-BroadAllowRules $BackupRoot).Count -gt 0) { throw 'BackupRoot tiene permisos Allow para un principal amplio; corregir ACL antes de respaldar.' }
 
 $envPath = Join-Path $BackendPath '.env'
 if ((Get-BroadAllowRules $envPath).Count -gt 0) {
     throw 'El .env tiene permisos Allow para un principal amplio; corregir ACL antes de respaldar.'
+}
+if (Test-Path -LiteralPath $LegacyEnvPath -PathType Leaf) {
+    if ((Get-BroadAllowRules $LegacyEnvPath).Count -gt 0) {
+        throw 'C:\python-apis.env tiene permisos Allow para un principal amplio; corregir ACL antes de respaldar.'
+    }
 }
 
 $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
@@ -116,6 +124,34 @@ try {
         'app\voice_ai\rate_limit.py', 'app\voice_ai\schemas.py', 'app\voice_ai\service.py',
         'requirements.txt', 'tests\test_voice_ai_unit.py'
     )
+    $dependencyFiles = @(
+        'app\security.py', 'app\services.py', 'app\repositories\auth.py',
+        'app\log_redaction.py', 'app\database.py', 'app\schemas.py'
+    )
+    $affectedPaths = @($BackendPath, $envPath, $BackupRoot) + @($runtimeFiles | ForEach-Object { Join-Path $BackendPath $_ }) + @($dependencyFiles | ForEach-Object { Join-Path $BackendPath $_ })
+    $aclInventory = foreach ($affected in ($affectedPaths | Select-Object -Unique)) {
+        if (Test-Path -LiteralPath $affected) {
+            $item = Get-Item -LiteralPath $affected
+            [pscustomobject]@{
+                Path = $affected
+                Type = $(if ($item.PSIsContainer) { 'Directory' } else { 'File' })
+                SDDL = (Get-Acl -LiteralPath $affected).Sddl
+            }
+        }
+    }
+    $aclInventory | Export-Csv -LiteralPath (Join-Path $backupPath 'acl-inventory.csv') -NoTypeInformation -Encoding UTF8
+    if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'acl-inventory.csv'))) { throw 'Falta inventario ACL.' }
+    $dependencyInventory = foreach ($relative in $dependencyFiles) {
+        $source = Join-Path $BackendPath $relative
+        if (Test-Path -LiteralPath $source -PathType Leaf) {
+            [pscustomobject]@{ RelativePath = $relative; Status = 'PRESENT'; SHA256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash; SDDL = (Get-Acl -LiteralPath $source).Sddl }
+        } else {
+            [pscustomobject]@{ RelativePath = $relative; Status = 'MISSING'; SHA256 = ''; SDDL = '' }
+        }
+    }
+    $dependencyInventory | Export-Csv -LiteralPath (Join-Path $backupPath 'dependency-inventory.csv') -NoTypeInformation -Encoding UTF8
+    if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'dependency-inventory.csv'))) { throw 'Falta inventario de dependencias internas.' }
+
     $records = foreach ($relative in $runtimeFiles) {
         $source = Join-Path $BackendPath $relative
         $destination = Join-Path (Join-Path $backupPath 'backend') $relative
@@ -139,10 +175,21 @@ try {
     $records += [pscustomobject]@{ RelativePath = '.env'; Status = 'BACKED_UP'; SHA256 = $envHash }
     $records | Export-Csv -LiteralPath (Join-Path $backupPath 'backup-manifest.csv') -NoTypeInformation -Encoding UTF8
 
+    if (Test-Path -LiteralPath $LegacyEnvPath -PathType Leaf) {
+        $legacyBackup = Join-Path $backupPath 'secrets\python-apis.env'
+        Copy-Item -LiteralPath $LegacyEnvPath -Destination $legacyBackup -Force
+        $legacyHash = (Get-FileHash -LiteralPath $LegacyEnvPath -Algorithm SHA256).Hash
+        if ((Get-FileHash -LiteralPath $legacyBackup -Algorithm SHA256).Hash -ne $legacyHash) { throw 'SHA-256 no coincide para C:\python-apis.env' }
+        [pscustomobject]@{ Path = $LegacyEnvPath; Backup = $legacyBackup; SHA256 = $legacyHash; SDDL = (Get-Acl -LiteralPath $LegacyEnvPath).Sddl } |
+            Export-Csv -LiteralPath (Join-Path $backupPath 'sensitive-env-manifest.csv') -NoTypeInformation -Encoding UTF8
+    }
+
     if ($records.Count -ne ($runtimeFiles.Count + 1)) { throw 'El manifiesto no contiene todos los archivos esperados.' }
     if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'FastAPI_IoT.task.xml'))) { throw 'Falta respaldo de tarea programada.' }
     if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'openapi.before.json'))) { throw 'Falta OpenAPI previo.' }
     if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'secrets\.env'))) { throw 'Falta respaldo de .env.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'acl-inventory.csv'))) { throw 'Falta inventario ACL.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $backupPath 'dependency-inventory.csv'))) { throw 'Falta inventario de dependencias internas.' }
     if ((Get-BroadAllowRules $backupPath).Count -gt 0) { throw 'El respaldo terminó con permisos amplios.' }
 
     Write-Output "Respaldo completo y protegido: $backupPath"

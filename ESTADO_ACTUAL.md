@@ -74,6 +74,12 @@ Informe: `docs/ia03-6-3-compatibilidad-produccion.md`.
 
 Informe: `docs/ia03-6-4-comparacion-main-produccion.md`.
 
+## IA-03.6.5 — Integración definitiva compatible con producción
+
+**Preparación local completada — APTO CON OBSERVACIONES; producción intacta.** `app/main.py` local conserva la referencia productiva y agrega únicamente `voice.router`; `demo_remote` no se registra ni se elimina. Se endurecieron configuración transaccional de `.env`, respaldo protegido, diagnóstico/aplicación ACL reversible y rollback sin reinicio automático. Se generó `deploy_voice_ia0365` con 22 entradas SHA-256 coincidentes. La suite completa del backend quedó pendiente por bloqueo reproducible de `asyncio.run` en este host; no se autoriza despliegue hasta repetirla y comparar dependencias en EC2.
+
+Informe: `docs/ia03-6-5-integracion-definitiva-segura.md`.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.
