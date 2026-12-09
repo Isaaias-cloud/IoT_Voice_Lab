@@ -18,13 +18,15 @@ export class CommandController {
     try {
       const state = this.getState();
       if (state.remote && !state.armed) throw new Error('Control no habilitado');
-      if (proposal.codigo !== 0 && !state.deviceConnected) throw new Error('Dispositivo no disponible');
+      if (state.remote && !state.wssConnected) throw new Error('WSS no disponible');
       if (!state.remote && !this.simulation) throw new Error('Sesión remota no disponible');
       if (requestGeneration !== this.generation) throw new Error('La propuesta fue invalidada');
       const result = state.remote
         ? await this.api.command(this.vehicleId, { id_comando: command.id_comando, conectado: Boolean(state.deviceConnected), origen: 'VOZ' })
         : await this.simulation.send({ command, durationMs: proposal.duracion_ms, source: 'VOZ' });
-      if (state.remote && proposal.codigo !== 0 && !result?.id_ejecucion) throw new Error('El backend no devolvió id_ejecucion');
+      if (state.remote && proposal.codigo !== 0 && result?.entregado === true && !result?.id_ejecucion) {
+        throw new Error('El backend informó entrega sin devolver id_ejecucion');
+      }
       if (requestGeneration !== this.generation) throw new Error('El resultado fue invalidado');
       this.pending = null; return result;
     } finally { this.inflight = false; }

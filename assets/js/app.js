@@ -84,7 +84,7 @@ async function remoteLogin(event) {
   event.preventDefault(); setStatus('auth-status', 'Iniciando sesión…');
   try {
     api.enabled = true; const profile = await session.login($('email').value, $('password').value); authenticated = true; ai.enabled = true;
-    controller = new CommandController({ api, catalog, vehicleId: selectedVehicle, getState: () => ({ remote: authenticated, armed: true, deviceConnected: deviceState.connected }), log });
+    controller = new CommandController({ api, catalog, vehicleId: selectedVehicle, getState: () => ({ remote: authenticated, armed: true, wssConnected, deviceConnected: deviceState.connected }), log });
     showApp(profile.nombre || profile.email); await loadVehicles(); await refreshDiagnostics(); ws.connect();
   } catch (error) { api.enabled = false; ai.enabled = false; authenticated = false; setStatus('auth-status', error.message || 'No se pudo iniciar sesión.'); }
 }
@@ -107,7 +107,7 @@ async function executeInstruction(item, generation) {
   if (!proposal?.valido) { setStatus('ai-status', 'Groq · respuesta rechazada'); setStatus('last-command', 'No identificado'); setStatus('last-result', 'Instrucción no válida o ambigua; no se envió comando.'); wakeWord.ready(); return; }
   const commandName = catalog.byCode.get(proposal.codigo)?.nombre || `código ${proposal.codigo}`;
   setStatus('ai-status', 'Groq · interpretación verificada'); setStatus('last-command', commandName); setStatus('last-result', 'Interpretado correctamente; ejecución pendiente.'); controller.setProposal(proposal);
-  if (proposal.codigo !== CONFIG.stopCode && !deviceState.connected) { setStatus('recording-status', 'Escuchando; el dispositivo no está disponible según WSS.'); setStatus('last-result', 'Interpretado correctamente; ejecución bloqueada por dispositivo desconectado o sin estado WSS.'); log.add('warn', 'voice_execution_blocked', { code: proposal.codigo, device: deviceState.status }); wakeWord.ready(); return; }
+  if (proposal.codigo !== CONFIG.stopCode && !wssConnected) { setStatus('recording-status', 'Escuchando; WSS no está disponible.'); setStatus('last-result', 'Interpretado correctamente; ejecución bloqueada por WSS desconectado.'); log.add('warn', 'voice_execution_blocked', { code: proposal.codigo, device: deviceState.status, wss: 'desconectado' }); wakeWord.ready(); return; }
   wakeWord.setExecuting(); setStatus('recording-status', 'Ejecutando comando autorizado…');
   log.add('info', 'voice_execution_decision', { execute: true, code: proposal.codigo, device: deviceState.status });
   try { const result = await controller.confirm(); if (generation !== processingGeneration) return; displayResult(proposal, result); }
