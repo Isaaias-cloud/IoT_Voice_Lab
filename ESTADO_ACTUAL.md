@@ -86,6 +86,14 @@ Informe: `docs/ia03-6-5-integracion-definitiva-segura.md`.
 
 Informe: `docs/ia03-6-6-validacion-final-regresiones.md`.
 
+## IA-03.6.7 — Corrección puntual de scripts de despliegue
+
+**Completada localmente — APTO PARA REVISIÓN HUMANA; producción intacta.** Se corrigieron los cuatro scripts operativos para exigir paquete explícito e integridad previa, usar Python verificable sin ejecutar wrappers, proteger respaldos independientes, aplicar/restaurar ACL de forma reversible, preservar bytes/codificación/SDDL de `.env`, impedir re-registro de tareas y evitar borrado de archivos no demostrados como propios del despliegue. Los cuatro scripts pasan parser PowerShell 5.1, el arnés aislado de ACL/rollback/manifiesto y las 22 pruebas del diagnóstico. El paquete conserva 23 archivos y 22/22 entradas; el manifiesto final es `227009e6c8c007a50fef14f1abf3fb5f513482308754eceb79353e364f072d51`.
+
+Informe: `docs/ia03-6-7-correcciones-seguridad-despliegue.md`.
+
+La ejecución EC2, configuración de claves, instalación de dependencias/FFprobe, cambios ACL reales, reinicios y rollback productivo siguen detenidos y requieren autorización posterior.
+
 ## Riesgos y limitaciones
 
 - `ffprobe` es opcional localmente; en producción debe instalarse y documentarse para validar duración con evidencia.
