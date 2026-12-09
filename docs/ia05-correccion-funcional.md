@@ -87,7 +87,9 @@ La visualización automatizada de escritorio/celular quedó limitada porque el n
 
 ## Publicación
 
-Pendiente de commit y push de esta corrección. La publicación IA05 anterior permanece intacta hasta cerrar las pruebas y el diff.
+- Commit: `cd6d771` (`IA05 fix continuous voice and device state`).
+- Push normal a `origin/main`, sin force push: `5cff6a5..cd6d771`.
+- GitHub Pages respondió HTTP 200 en raíz, CSS, app principal, wake manager, reducer WSS, command controller y favicon.
 
 ## Limitaciones
 

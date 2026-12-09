@@ -102,7 +102,7 @@ La evidencia y las limitaciones están en `docs/ia05-producto-final.md`. No se u
 
 ## IA05 — Corrección funcional definitiva
 
-**Corrección local completada; publicación pendiente de cierre.** Se corrigieron la pérdida de continuaciones durante `onend`, la presentación tardía de resultados de IA, la separación entre transporte WSS y estado físico, los textos internos de estado y el espacio de transcripción. El estado `device_ready` es ahora el único que habilita movimientos. Informe: `docs/ia05-correccion-funcional.md`.
+**Completada y publicada.** Se corrigieron la pérdida de continuaciones durante `onend`, la presentación tardía de resultados de IA, la separación entre transporte WSS y estado físico, los textos internos de estado y el espacio de transcripción. El estado `device_ready` es ahora el único que habilita movimientos. Commit: `cd6d771`. Informe: `docs/ia05-correccion-funcional.md`.
 
 ## Riesgos y limitaciones
 
