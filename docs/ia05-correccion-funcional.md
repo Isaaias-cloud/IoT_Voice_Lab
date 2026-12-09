@@ -91,8 +91,8 @@ Las aserciones estáticas adicionales confirmaron que los paneles no usan `overf
 
 ## Publicación
 
-- Commit: `cd6d771` (`IA05 fix continuous voice and device state`).
-- Push normal a `origin/main`, sin force push: `5cff6a5..cd6d771`.
+- Commit funcional final: `718aa13` (`IA05 fix voice delimitation and responsive layout`).
+- Push normal a `origin/main`, sin force push: `b6309ae..718aa13`.
 - GitHub Pages respondió HTTP 200 en raíz, CSS, app principal, wake manager, reducer WSS, command controller y favicon.
 
 ## Limitaciones

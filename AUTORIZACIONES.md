@@ -36,3 +36,4 @@
 | 2026-12-09 | Solicitudes reales a Gemini/Groq, despliegue EC2, `.env`, ACL, Caddy, reinicios o comandos físicos | NO AUTORIZADA / NO REALIZADA | Detenido antes de producción |
 | 2026-12-09 | Corrección funcional IA05, pruebas específicas de `onend`, WSS, transcripción y documentación | AUTORIZADA por la solicitud IA05 | Sólo cambios locales; sin credenciales ni producción |
 | 2026-12-09 | Push normal de la corrección IA05 y verificación HTTPS de Pages | REALIZADA bajo IA05 | `5cff6a5..cd6d771`; recursos publicados HTTP 200 |
+| 2026-12-09 | Push normal de delimitación automática, temporizador absoluto y layout responsive | REALIZADA bajo IA05 | `b6309ae..718aa13`; recursos actualizados verificados por HTTPS |
