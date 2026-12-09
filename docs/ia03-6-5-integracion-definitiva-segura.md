@@ -99,7 +99,7 @@ Instalación prevista, no ejecutada:
 
 Para un entorno sin Internet, transferir un wheel aprobado, verificar su SHA-256 y usar `--no-index --find-links`. FFprobe debe ser una distribución Windows x64 aprobada, preferentemente estática, verificada por SHA-256 antes y después de transferirla a `C:\tools\ffprobe\ffprobe.exe`. Se configura `VOICE_FFPROBE_PATH` con esa ruta; no se modifica PATH global. No se instaló nada.
 
-## 7. Pruebas
+## 7. Pruebas y comparación de commits
 
 | Prueba | Resultado |
 |---|---|
@@ -115,16 +115,50 @@ Para un entorno sin Internet, transferir un wheel aprobado, verificar su SHA-256
 | Sintaxis `app.js` | PASS |
 | OpenAPI local | 51 rutas: 50 productivas + `POST /voice/interpret`; `demo_remote=False` |
 
-La suite completa del backend no pudo concluir en este host: Python 3.14.7/Windows se bloqueó al crear el self-pipe de `asyncio.run` en el cuarto test de Voice AI. Se reprodujo con traceback en `socket.accept`; no fue una llamada de red ni de proveedor. La referencia anterior `c1d7a84` tenía 176 pruebas aprobadas, pero la suite completa debe repetirse en un entorno compatible antes del despliegue.
+Dentro del sandbox, Python 3.14.7/Windows se bloqueó al crear el self-pipe de `asyncio.run` y el loopback devolvió `WinError 10013`. La misma sonda ejecutada fuera del sandbox pasó `asyncio.run`, creación/cierre de loop, `socket.socketpair`, loopback TCP y loopback asyncio en menos de 20 ms. La causa es la restricción de sockets locales del sandbox de Codex; no es una regresión de Voice Lab ni una política permanente de Windows.
 
-## 8. Paquete independiente
+Comparación de regresión:
+
+- Baseline `2744336`: referencia histórica 166 aprobadas y 43 omitidas.
+- Integración `c1d7a84`: referencia histórica 176 aprobadas y 43 omitidas.
+- Candidato `7c16fcd`: **176 aprobadas, 43 omitidas, 2 warnings, 21.85 s** fuera del sandbox.
+- Voice AI del backend principal: **10/10 PASS**.
+- `demo_remote`: **6/6 PASS** como módulo/pruebas existentes; permanece deliberadamente sin registrar.
+
+## 8. Inventario definitivo de dependencias
+
+SHA-256 directo, variante LF y variante CRLF calculados sobre los archivos locales del candidato. Los archivos Voice y `requirements.txt` se referencian a `c1d7a84`; las dependencias internas preexistentes se referencian a `2744336`.
+
+| Ruta | SHA directo | SHA LF | SHA CRLF | Commit | Motivo |
+|---|---|---|---|---|---|
+| `app/config.py` | `766b4b950afab7fdb8b96adec08232eec6e69bc2e7f21968d31daa4a62924222` | `766b4b950afab7fdb8b96adec08232eec6e69bc2e7f21968d31daa4a62924222` | `a3d63dc98eea8fc3c7f4727f66dc06c2f174a8ce5d573d2e79544271b50c9770` | `c1d7a84` | Configuración Voice/FFprobe |
+| `app/routers/voice.py` | `01b78b42cfeba28615e7822330e7a9c53d0f36385b1afa6dcb0c0c5a32a8a580` | `01b78b42cfeba28615e7822330e7a9c53d0f36385b1afa6dcb0c0c5a32a8a580` | `62816ad1df677a2697128926f78d7ba317c729f8ca793c9147b6f53ceeceb084` | `c1d7a84` | Endpoint multipart y auth |
+| `app/voice_ai/__init__.py` | `a974b6759acccf7753ea81926be55f13d3a0744fdde2db0165a1222feb608398` | `a974b6759acccf7753ea81926be55f13d3a0744fdde2db0165a1222feb608398` | `ef783d72a7b4715f7e77d54b533a3c1f918d6a0f3243ec5caff12fa52f2e902c` | `c1d7a84` | Paquete Voice AI |
+| `app/voice_ai/audio.py` | `4468569b0f7c6ffa09ec1c0b4c846505ad94c6b43b45a02eb962f37cabc813c5` | `4468569b0f7c6ffa09ec1c0b4c846505ad94c6b43b45a02eb962f37cabc813c5` | `48e2950897a4eddb762d85a6f56c22489a7cddc2f2d1b6590300a33a9502a650` | `c1d7a84` | Validación de audio y FFprobe |
+| `app/voice_ai/providers.py` | `a3d76c67f876d2943d05843ca1af9d9a440170348bd70138937a041d83aee591` | `a3d76c67f876d2943d05843ca1af9d9a440170348bd70138937a041d83aee591` | `f46cc20fee01d084df563214d53444770616cafe25af6464b33b67346147a558` | `c1d7a84` | Adaptadores Gemini/Groq |
+| `app/voice_ai/rate_limit.py` | `6d87029e0b975fd8ea8a048070a3a4a21fe0c480cd6896d86664996d67c57de3` | `6d87029e0b975fd8ea8a048070a3a4a21fe0c480cd6896d86664996d67c57de3` | `f833e972df423c94a21a4a82753b4cabfde8368cb36061a75bb32f9ac206efdb` | `c1d7a84` | Límite de solicitudes |
+| `app/voice_ai/schemas.py` | `dfdead405e0c3ccd574e5b7c47168b5694c0272875aade9106ac5b2f6cadb298` | `dfdead405e0c3ccd574e5b7c47168b5694c0272875aade9106ac5b2f6cadb298` | `30a6b84fc968d02b429d637c3c900ff3609cfc330aa58537fc74d56c44ecda48` | `c1d7a84` | Schemas Pydantic |
+| `app/voice_ai/service.py` | `5ad2cfc8c12fb250bd3d517574e195a791b39aee78bb7deee974bb77c4aad41f` | `5ad2cfc8c12fb250bd3d517574e195a791b39aee78bb7deee974bb77c4aad41f` | `5522fcc8011da863ed1e7a653ae41779576042c6d11e0c44e3d80556861b99cc` | `c1d7a84` | Autorización y validación semántica |
+| `app/security.py` | `a0cb91f9cf4d74c2a31d6d0eff0ad046869c463f50e5f33c3307964155a102c3` | `a0cb91f9cf4d74c2a31d6d0eff0ad046869c463f50e5f33c3307964155a102c3` | `5d509c35df6634deb6bcebe22c67ee11c22ba3581fdaa4e347924a8a8ff5be1b` | `2744336` | AuthContext y autorización |
+| `app/repositories/auth.py` | `f2c0d9cce9b14e411b2a6e6ff233c2a40d9023ab584e5b17d41986005a2f8114` | `10c2d5207b12c2e866ada2b20f7de361bf05a9c2047253cd7a37648b0638d597` | `f2c0d9cce9b14e411b2a6e6ff233c2a40d9023ab584e5b17d41986005a2f8114` | `2744336` | Catálogo autorizado |
+| `app/services.py` | `c204fa126071fa6ef02a99a0ec52920dc355fffe712f87613015cd97c5ffd724` | `c204fa126071fa6ef02a99a0ec52920dc355fffe712f87613015cd97c5ffd724` | `8ea55f9d9ae6ecb3c364ca912af1a56fb4c8d94485fa680c556e0215dbee202e` | `2744336` | Stored procedures |
+| `app/log_redaction.py` | `a20bc0e266bf5ccb593f918232d1ad6c06ac8ba6b1136c771d3fec307a0638e7` | `a20bc0e266bf5ccb593f918232d1ad6c06ac8ba6b1136c771d3fec307a0638e7` | `f00e41ac1fa2c713a20d44a7875544797b81f7f75dc49ca743df5ec4ecb625e0` | `2744336` | Redacción de secretos |
+| `app/database.py` | `1452b2f4ef126fd6b58b8795e47a7b8ef35814b26a1a74f97e1129b51c1d7252` | `d1362937537355eac63453cda6c1aa0d6bf3c64a44632f51034a2518b7a93f00` | `1452b2f4ef126fd6b58b8795e47a7b8ef35814b26a1a74f97e1129b51c1d7252` | `2744336` | Health DB y servicios |
+| `app/schemas.py` | `20474d06f69be865da70e4ceb424e583b4517e215000a05206c771eb45789d2d` | `bf7d0e5f798304a981bb6cd8dff9e63390d7d64ca060a0cbe371fbf994ba1af8` | `20474d06f69be865da70e4ceb424e583b4517e215000a05206c771eb45789d2d` | `2744336` | Contratos compartidos |
+| `requirements.txt` | `44488d713ad256ecf434f53c04801c451f48f8e89f3f400037058a77939ce06b` | `44488d713ad256ecf434f53c04801c451f48f8e89f3f400037058a77939ce06b` | `76ff441b3dab0e6f5523867ce0027f1f43a728d8f2baabb6753601ad542181fe` | `c1d7a84` | `python-multipart` |
+
+El comando PowerShell 5.1 de lectura de la sección 2 verifica estos archivos sin leer `.env`.
+
+## 9. Paquete independiente
 
 Ruta: `C:\Users\agapo\Documents\Tec\Semestre 9\IoT\Proyecto_carrito_backups\deploy_voice_ia0365`
 
 - Archivos totales: 23.
 - Entradas `SHA256SUMS.txt`: 22.
 - Coincidencias locales: 22/22.
-- SHA-256 de `SHA256SUMS.txt`: `7c348e729fced7c1402726a6c5e4609256ffbdd55b37a3a2976691e4b41c67b8`.
+- SHA-256 anterior del manifiesto antes de corregir codificación: `7c348e729fced7c1402726a6c5e4609256ffbdd55b37a3a2976691e4b41c67b8`.
+- SHA-256 actual del manifiesto candidato: `980f40a1adf933069b2b54a9558d8d31364ad71229101b6d7ea21b796532851a`.
+- Las 22 entradas actuales coinciden; el cambio se limitó a UTF-8 con BOM en dos scripts PowerShell para compatibilidad 5.1.
 - `deploy_voice_ia035` permanece intacto; su manifiesto conserva SHA-256 `d1468efc258cad4d3f83e376fdce502747c9f689db66a8f3a357f00ebe61d291`.
 
 Hashes de scripts incluidos:
@@ -132,15 +166,16 @@ Hashes de scripts incluidos:
 ```text
 ab4e6262741d20b0a73ea22329f314d3cd41a691bfc35e3750ab3e6cb619d5d9  diagnose-ec2-voice.ps1
 1eadbd13f31d1da9a1d03d5a348b2eeae448c20c7b0c30601f839f0da1115723  prepare-ec2-backup.ps1
-dc3da929891efb9d4a0c5eeb6e2c8001f6cb84c35f51784ca9f1822d92685a54  configure-voice-keys.ps1
-528918008a53b9626e4884d2902f9bbe523b83abc0e6f1ac3dc869bc01738977  harden-ec2-acl.ps1
+184a13d52e628cb19e52445b75cc53208257386f3398a7290bac8f2fafefb1aa  configure-voice-keys.ps1
+3d4e67b9bfb4866dcee2c9340e083f0c8aefa8f577a2264cdaa14bfd8a24e8ec  harden-ec2-acl.ps1
 f50ef212b7b8fce99bb3d9474d18eafd0a021c68404b209670df13bd08765862  rollback-ec2-voice.ps1
 ```
 
-## 9. Commits y riesgos pendientes
+## 10. Commits y riesgos pendientes
 
 - Backend local: `7c16fcd fix: align main router registration with production`.
-- IoT Voice Lab: commit documental IA-03.6.5 pendiente de cierre.
-- Pendiente: comparar dependencias en EC2, repetir suite backend en entorno compatible, validar acceso efectivo ACL y verificar FFprobe bajo la cuenta productiva.
+- IoT Voice Lab: commit IA-03.6.5 pendiente de cierre.
+- La corrección BOM de los scripts es local y no funcional; sustituyó el hash esperado anterior del paquete.
+- Pendiente: comparar dependencias en EC2, validar acceso efectivo ACL y verificar FFprobe bajo la cuenta productiva.
 
 La preparación local termina aquí. No se realizó ninguna modificación productiva.

@@ -26,3 +26,5 @@
 | 2026-12-08 | Integración del endpoint, corrección ACL, modificación `.env`, instalación, reinicio o despliegue | NO AUTORIZADA en esta fase | Solo propuesta y validaciones pendientes |
 | 2026-12-08 | Integración local IA-03.6.5, corrección de scripts, pruebas, paquete `deploy_voice_ia0365` y commits locales | AUTORIZADA por IA-03.6.5 | Sin AWS/RDS/GitHub/hardware; producción intacta |
 | 2026-12-08 | Instalación, modificación ACL/.env, reinicio FastAPI, Caddy, proveedores Gemini/Groq o despliegue | NO AUTORIZADA | Detenerse antes de producción |
+| 2026-12-08 | Corrección local de codificación UTF-8 BOM en dos scripts y regeneración del manifiesto del candidato | AUTORIZADA como corrección de compatibilidad PS5.1 | Sin cambios funcionales ni producción; nuevo SHA de manifiesto `980f40a1...` |
+| 2026-12-08 | Validación IA-03.6.6, sondas asyncio fuera del sandbox y suite completa local | AUTORIZADA por IA-03.6.6 | Sin AWS/RDS/GitHub/hardware; dictamen APTO CON OBSERVACIONES |

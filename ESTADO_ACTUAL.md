@@ -76,9 +76,15 @@ Informe: `docs/ia03-6-4-comparacion-main-produccion.md`.
 
 ## IA-03.6.5 — Integración definitiva compatible con producción
 
-**Preparación local completada — APTO CON OBSERVACIONES; producción intacta.** `app/main.py` local conserva la referencia productiva y agrega únicamente `voice.router`; `demo_remote` no se registra ni se elimina. Se endurecieron configuración transaccional de `.env`, respaldo protegido, diagnóstico/aplicación ACL reversible y rollback sin reinicio automático. Se generó `deploy_voice_ia0365` con 22 entradas SHA-256 coincidentes. La suite completa del backend quedó pendiente por bloqueo reproducible de `asyncio.run` en este host; no se autoriza despliegue hasta repetirla y comparar dependencias en EC2.
+**Preparación local completada — APTO CON OBSERVACIONES; producción intacta.** `app/main.py` local conserva la referencia productiva y agrega únicamente `voice.router`; `demo_remote` no se registra ni se elimina. Se endurecieron configuración transaccional de `.env`, respaldo protegido, diagnóstico/aplicación ACL reversible y rollback sin reinicio automático. La suite completa pasó fuera del sandbox (176/43); el bloqueo quedó identificado como restricción de sockets del sandbox. El paquete candidato corregido conserva 22/22 entradas SHA-256 y usa manifiesto `980f40a1...` tras convertir dos scripts a UTF-8 BOM para PowerShell 5.1. Falta comparar dependencias y ACL efectiva en EC2.
 
 Informe: `docs/ia03-6-5-integracion-definitiva-segura.md`.
+
+## IA-03.6.6 — Validación final y liberación del candidato
+
+**Completada localmente — APTO CON OBSERVACIONES; producción intacta.** El bloqueo de asyncio quedó atribuido al sandbox de Codex; fuera del sandbox las sondas y la suite completa pasaron. El candidato `7c16fcd` obtuvo 176 aprobadas, 43 omitidas y conserva 50 rutas productivas más `POST /voice/interpret`. El paquete corregido tiene 23 archivos, 22/22 hashes y manifiesto `980f40a1...`. Pendientes: comparación de dependencias y ACL efectiva en EC2.
+
+Informe: `docs/ia03-6-6-validacion-final-regresiones.md`.
 
 ## Riesgos y limitaciones
 
