@@ -133,4 +133,4 @@ No hubo acceso AWS, RDS, GitHub remoto ni hardware. No se realizaron solicitudes
 
 ## Commit local
 
-Commit local: `3bcadce` (`IA-03.6.8 validate deployment scripts integrally`). Incluye los cuatro scripts corregidos, el arnés de prueba y este informe. No se publicó ni se envió a ningún remoto.
+Commit local con mensaje `IA-03.6.8 validate deployment scripts integrally`; incluye los cuatro scripts corregidos, el arnés de prueba y este informe. El hash final se entrega en el historial local. No se publicó ni se envió a ningún remoto.
