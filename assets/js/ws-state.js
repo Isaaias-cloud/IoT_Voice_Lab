@@ -17,7 +17,8 @@ export function reduceDeviceState(previous = initialDeviceState(), event = {}) {
       return { ...next, connected: false, ready: false, status: DEVICE_STATES.DISCONNECTED };
     case 'estado_actual': {
       const connected = event.device_conectado === true;
-      return { ...next, connected, ready: false, status: connected ? DEVICE_STATES.CONNECTED : DEVICE_STATES.UNKNOWN };
+      const ready = connected && (event.device_preparado === true || event.device_ready === true || event.listo === true);
+      return { ...next, connected, ready, status: ready ? DEVICE_STATES.READY : connected ? DEVICE_STATES.CONNECTED : DEVICE_STATES.UNKNOWN };
     }
     case 'estado_ack':
     case 'nuevo_movimiento':

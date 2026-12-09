@@ -7,6 +7,11 @@ test('estado_actual no se confunde con transporte WSS ni con dispositivo prepara
   assert.equal(state.status, DEVICE_STATES.UNKNOWN); assert.equal(state.connected, false); assert.equal(state.ready, false); assert.equal(state.lastEvent, 'estado_actual');
 });
 
+test('un ESP ya conectado antes del cliente queda conectado pero no preparado', () => {
+  const state = reduceDeviceState(initialDeviceState(), { event: 'estado_actual', id_vehiculo: 1, device_conectado: true, estado: { conectado: true } });
+  assert.equal(state.status, DEVICE_STATES.CONNECTED); assert.equal(state.connected, true); assert.equal(state.ready, false);
+});
+
 test('device_connected y device_ready son estados distintos', () => {
   const connected = reduceDeviceState(initialDeviceState(), { event: 'device_connected', id_vehiculo: 1, conectado: true });
   assert.equal(connected.status, DEVICE_STATES.CONNECTED); assert.equal(connected.ready, false);

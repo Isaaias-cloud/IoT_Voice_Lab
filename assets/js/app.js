@@ -13,7 +13,7 @@ import { initialDeviceState, reduceDeviceState } from './ws-state.js';
 const $ = id => document.getElementById(id); const PROVIDER = 'groq'; const log = new EventLog();
 let selectedVehicle = null; let vehicles = []; let catalog = { list: [], byCode: new Map() };
 let controller = null; let wakeWord = null; let deviceState = initialDeviceState(); let wssConnected = false; let commandQueue = [];
-let processing = false; let processingGeneration = 0; let authenticated = false;
+let processing = false; let processingGeneration = 0; let authenticated = false; let wssActivity = [];
 
 const api = new ApiClient({ token: () => session.accessToken, enabled: false, onTrace: () => {} });
 const session = new AuthSession({ api });
@@ -23,7 +23,8 @@ const ws = new WsClient({ vehicleId: 0, token: () => session.accessToken, onStat
 
 function renderConnectivity() {
   const transportLabel = wssConnected ? 'Conectado' : 'Desconectado';
-  setStatus('wss-status', transportLabel); setStatus('device-status', `Dispositivo: ${deviceState.status}`); setStatus('last-wss-event', deviceState.lastEvent);
+  setStatus('wss-status', transportLabel); setStatus('device-status', deviceState.status); setStatus('last-wss-event', `Último evento WSS: ${deviceState.lastEvent}`);
+  const list = $('wss-events'); if (list) list.replaceChildren(...(wssActivity.length ? wssActivity : ['Sin eventos recibidos.']).map(text => { const item = document.createElement('li'); item.textContent = text; return item; }));
 }
 function handleWssTransportState(state) {
   wssConnected = state === 'connected';
@@ -31,10 +32,26 @@ function handleWssTransportState(state) {
   renderConnectivity();
 }
 function handleWsEvent(event) {
-  deviceState = reduceDeviceState(deviceState, event); renderConnectivity();
+  deviceState = reduceDeviceState(deviceState, event); addWssActivity(event); renderConnectivity();
   log.add('info', `wss:${event.event || 'evento'}`, { vehicle: event.id_vehiculo, delivered: event.entregado, delivery: event.estado_entrega, valid: event.valido });
-  if (event.event === 'nuevo_movimiento' && event.entregado === false) setStatus('last-result', 'Comando publicado; dispositivo no disponible.');
-  if (event.event === 'estado_ack') setStatus('last-result', event.valido === true ? 'ACK del dispositivo recibido.' : 'ACK del dispositivo rechazado.');
+  if (event.event === 'nuevo_movimiento') {
+    const command = commandFromEvent(event); if (command) setStatus('last-command', command.label);
+    setStatus('last-result', event.entregado === true ? 'Publicado mediante WSS; entrega al transporte informada; confirmación física pendiente.' : 'Publicado mediante WSS; comando no entregado al dispositivo.');
+  }
+  if (event.event === 'estado_ack') setStatus('last-result', event.valido === true ? 'ACK del dispositivo recibido; no prueba movimiento físico.' : 'ACK del dispositivo rechazado.');
+}
+function commandFromEvent(event) {
+  const id = Number(event.id_comando ?? event.registro?.id_comando); const code = Number(event.codigo ?? event.registro?.codigo);
+  const item = catalog.list.find(command => (Number.isFinite(id) && Number(command.id_comando) === id) || (Number.isFinite(code) && Number(command.codigo) === code));
+  if (!item && !Number.isFinite(id) && !Number.isFinite(code)) return null;
+  return { id, code, label: item?.nombre || event.comando || `id_comando ${id}` };
+}
+function addWssActivity(event) {
+  const relevant = new Set(['estado_actual', 'device_connected', 'device_ready', 'device_disconnected', 'nuevo_movimiento', 'estado_ack']);
+  if (!relevant.has(event.event)) return;
+  const time = new Date().toLocaleTimeString(); const command = commandFromEvent(event); const suffix = command ? ` · ${command.label} (#${command.id})` : '';
+  const delivery = event.event === 'nuevo_movimiento' ? (event.entregado === true ? ' · entregado' : ' · no entregado') : event.event === 'estado_ack' ? (event.valido === true ? ' · ACK válido' : ' · ACK rechazado') : '';
+  wssActivity = [`${time} · ${event.event}${suffix}${delivery}`, ...wssActivity].slice(0, 5);
 }
 function setWakeUi({ state, reason } = {}) {
   const labels = { [WAKE_STATES.DISABLED]: 'Micrófono apagado', [WAKE_STATES.WAITING]: 'Esperando la palabra carrito', [WAKE_STATES.LISTENING]: 'Capturando instrucción', [WAKE_STATES.PROCESSING]: 'Interpretando con Groq', [WAKE_STATES.EXECUTING]: 'Ejecutando comando autorizado', [WAKE_STATES.RECOVERING]: 'Recuperando micrófono', [WAKE_STATES.ERROR]: 'Reconocimiento no disponible' };
@@ -56,7 +73,7 @@ async function loadVehicles() {
 async function loadVehicle(vehicleId) {
   selectedVehicle = Number(vehicleId); catalog = createCatalog(await api.catalog(selectedVehicle), selectedVehicle);
   if (controller) { controller.setCatalog(catalog); controller.setVehicle(selectedVehicle); }
-  deviceState = initialDeviceState(); ws.setVehicle(selectedVehicle); renderConnectivity();
+  deviceState = initialDeviceState(); wssActivity = []; ws.setVehicle(selectedVehicle); renderConnectivity();
 }
 async function refreshDiagnostics() {
   try { await api.health(); setStatus('api-status', 'Disponible'); } catch { setStatus('api-status', 'No disponible'); }
@@ -76,8 +93,8 @@ function expireSession() { if (!authenticated) return; authenticated = false; pr
 function displayInstruction(text) { setStatus('transcript-value', text); setStatus('last-instruction', text); }
 function displayResult(proposal, result) {
   const name = catalog.byCode.get(proposal.codigo)?.nombre || `código ${proposal.codigo}`; setStatus('last-command', name);
-  const delivered = result?.entregado === true ? 'publicado y entregado al transporte' : result?.entregado === false ? 'publicado; entrega no confirmada' : 'publicado; confirmación pendiente';
-  setStatus('last-result', delivered); setStatus('recording-status', proposal.codigo === CONFIG.stopCode ? 'DETENER enviado.' : 'Comando enviado; espera confirmación WSS.');
+  const accepted = result?.entregado === false ? 'Enviado al backend; entrega no reportada.' : 'Enviado al backend; esperando publicación WSS.';
+  setStatus('last-result', accepted); setStatus('recording-status', proposal.codigo === CONFIG.stopCode ? 'DETENER enviado.' : 'Comando enviado; espera confirmación WSS.');
 }
 async function executeInstruction(item, generation) {
   if (generation !== processingGeneration || !authenticated) return;
