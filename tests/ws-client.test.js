@@ -45,3 +45,20 @@ test('WSS no se abre sin autenticación', () => {
     globalThis.WebSocket = originalWebSocket;
   }
 });
+
+test('WSS entrega nuevo_movimiento del vehículo seleccionado', () => {
+  const originalWebSocket = globalThis.WebSocket;
+  try {
+    FakeWebSocket.instances = [];
+    globalThis.WebSocket = FakeWebSocket;
+    const events = [];
+    const client = new WsClient({ vehicleId: 1, token: () => 'jwt-test', onEvent: event => events.push(event) });
+    client.connect();
+    const socket = FakeWebSocket.instances[0];
+    socket.onopen();
+    socket.onmessage({ data: JSON.stringify({ event: 'nuevo_movimiento', id_vehiculo: 1, id_comando: 11, codigo: 1, entregado: true }) });
+    assert.deepEqual(events, [{ event: 'nuevo_movimiento', id_vehiculo: 1, id_comando: 11, codigo: 1, entregado: true }]);
+  } finally {
+    globalThis.WebSocket = originalWebSocket;
+  }
+});

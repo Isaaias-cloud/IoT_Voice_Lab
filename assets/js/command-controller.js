@@ -22,7 +22,7 @@ export class CommandController {
       if (!state.remote && !this.simulation) throw new Error('Sesión remota no disponible');
       if (requestGeneration !== this.generation) throw new Error('La propuesta fue invalidada');
       const result = state.remote
-        ? await this.api.command(this.vehicleId, { id_comando: command.id_comando, conectado: false, origen: 'VOZ' })
+        ? await this.api.command(this.vehicleId, { id_comando: command.id_comando, conectado: Boolean(state.deviceConnected), origen: 'VOZ' })
         : await this.simulation.send({ command, durationMs: proposal.duracion_ms, source: 'VOZ' });
       if (state.remote && proposal.codigo !== 0 && !result?.id_ejecucion) throw new Error('El backend no devolvió id_ejecucion');
       if (requestGeneration !== this.generation) throw new Error('El resultado fue invalidado');
@@ -34,7 +34,7 @@ export class CommandController {
     this.pending = null; const state = this.getState();
     if (!state.remote && !this.simulation) throw new Error('Sesión remota no disponible');
     return state.remote
-      ? this.api.command(this.vehicleId, { id_comando: command.id_comando, conectado: false, origen: 'DETENER' })
+      ? this.api.command(this.vehicleId, { id_comando: command.id_comando, conectado: Boolean(state.deviceConnected), origen: 'DETENER' })
       : this.simulation.send({ command, durationMs: 0, source: 'DETENER' });
   }
 }

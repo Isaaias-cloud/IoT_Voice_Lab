@@ -32,9 +32,9 @@ test('un movimiento no se envía cuando el dispositivo no está disponible', asy
   await assert.rejects(c.confirm(), /Dispositivo no disponible/);
 });
 
-test('la ejecución remota requiere identificador de ejecución del contrato existente', async () => {
+test('estado conectado aunque aún no preparado usa el contrato REST existente', async () => {
   let request;
-  const c = new CommandController({ catalog: cat, vehicleId: 4, api: { command: async (id, body) => { request = { id, body }; return { id_ejecucion: 42, entregado: true }; } }, getState: () => ({ armed: true, remote: true, deviceConnected: true }) });
+  const c = new CommandController({ catalog: cat, vehicleId: 4, api: { command: async (id, body) => { request = { id, body }; return { id_ejecucion: 42, entregado: true }; } }, getState: () => ({ armed: true, remote: true, deviceConnected: true, deviceReady: false }) });
   c.setProposal({ valido: true, codigo: 1, duracion_ms: 1000, transcripcion: 'Avanza' });
-  await c.confirm(); assert.deepEqual(request, { id: 4, body: { id_comando: 11, conectado: false, origen: 'VOZ' } });
+  await c.confirm(); assert.deepEqual(request, { id: 4, body: { id_comando: 11, conectado: true, origen: 'VOZ' } });
 });
