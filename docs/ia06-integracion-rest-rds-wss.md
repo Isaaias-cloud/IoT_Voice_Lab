@@ -98,5 +98,14 @@ No se ejecutó este procedimiento durante IA06.
 
 ## Publicación
 
-Pendiente de commit y push de los cambios IA06.
+Commit funcional publicado en `origin/main`: `0e949fc` (`feat: expose real WSS command activity`).
+
+La verificación de GitHub Pages se realizó después del push para los recursos principales:
+
+- `index.html`
+- `assets/js/app.js`
+- `assets/js/ws-state.js`
+- `assets/css/styles.css`
+
+Resultado: HTTP 200 y contenido corregido servido por Pages. No se verificó movimiento físico ni ejecución contra el dispositivo.
 
