@@ -80,7 +80,7 @@ La comprobación realizada es estática sobre la estructura CSS. No se declara v
 ## Pruebas
 
 - `npm run check`: aprobado.
-- Suite frontend: 32/32 aprobadas.
+- Suite frontend: 33/33 aprobadas.
 - Suite Python auxiliar: 12/12 aprobadas.
 - WSS conectado con dispositivo apagado: publica REST con `conectado:false` y acepta `entregado:false` sin `id_ejecucion`.
 - WSS conectado con dispositivo desconocido: usa el mismo flujo, sin inventar `device_ready`.
@@ -103,3 +103,9 @@ Vision Lab, Motion Lab, backend, AWS, RDS, firmware, Groq y reconocimiento de vo
 ## Limitaciones
 
 Las pruebas aisladas demuestran el contrato y el procesamiento local, no la recepción en el canal productivo. La confirmación real requiere que el usuario conecte su cliente WSS con un JWT autorizado y observe `nuevo_movimiento`. `entregado:false` confirma ausencia de entrega al socket de hardware, no ausencia absoluta de efectos físicos si el estado informado por el cliente está desactualizado.
+
+## Publicación
+
+Commit funcional publicado en `origin/main`: `ddb54e9` (`fix: publish voice commands without hardware dependency`).
+
+GitHub Pages respondió HTTP 200 para `index.html`, `app.js`, `command-controller.js` y `styles.css`. La comprobación posterior confirmó el bloqueo únicamente por WSS, la aceptación de `entregado:false` sin `id_ejecucion`, el texto actualizado y las reglas CSS de delimitación.
