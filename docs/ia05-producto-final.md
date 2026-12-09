@@ -106,9 +106,19 @@ No se presenta una captura de navegador ni una prueba de audio real como evidenc
 
 ## Publicación
 
-- Commit de cierre: pendiente de obtener al finalizar esta ejecución.
-- Push: normal a `origin/main`, sin force push.
-- Pages: se verificará la raíz y sus recursos estáticos por HTTPS después del push.
+- Commit funcional de cierre: `ba60f34` (`IA05 finalize Voice Lab product flow`).
+- Push: normal a `origin/main`, sin force push; `9959bc0..ba60f34`.
+- Pages: raíz, CSS, JS principal, wake manager, command controller y favicon respondieron HTTP 200 por HTTPS.
+
+## SHA-256 de archivos principales
+
+| Archivo | SHA-256 |
+|---|---|
+| `index.html` | `7d6ed82c8f2d3ca4e569470af6477fa68bc0f550eee036c5fc012097301e935a` |
+| `assets/css/styles.css` | `4b667acb213a063e08fd304effd44b7c7af8c238e25f2707c62c50599869a80f` |
+| `assets/js/app.js` | `0c525a6f2712d8d20b9c90a77da5a082a1e2ea4b6dbd50a84cf1d60c9b8fd3ba` |
+| `assets/js/wake-word-manager.js` | `6203cb26223c826570209eace4a09c89ec863d10e3dafb507d98a2aca1dfe394` |
+| `assets/js/command-controller.js` | `cae0bf607099fd54b123d80f201476dff9e59ecc87a634d6d45f8b47d2455249` |
 
 ## Riesgos y bloqueadores reales
 
