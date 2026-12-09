@@ -3,6 +3,8 @@
 param(
     [string] $EnvPath = 'C:\python-apis\.env',
     [string] $BackupRoot = 'C:\backups',
+    [string] $PythonPath = '',
+    [string] $FfprobePath = 'C:\tools\ffprobe\ffprobe.exe',
     [ValidateSet('None', 'BeforeReplace', 'AfterReplaceBeforeVerify', 'AfterVerify')]
     [string] $SimulationFailure = 'None',
     [switch] $TestOnlyFakeKeys
@@ -22,7 +24,52 @@ function Get-BroadAllowRules([string] $Path) {
 }
 function Assert-NoBroadAllow([string] $Path, [string] $Label) { if ((Get-BroadAllowRules $Path).Count -gt 0) { throw "$Label tiene permisos Allow amplios; se aborta sin modificar .env." } }
 function Assert-NotReparse([string] $Path, [string] $Label) { $item = Get-Item -LiteralPath $Path -Force; if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "$Label es un punto de reanálisis." } }
-function Set-SddlExact([string] $Path, [string] $Sddl) { $security = New-Object Security.AccessControl.FileSecurity; $security.SetSecurityDescriptorSddlForm($Sddl); Set-Acl -LiteralPath $Path -AclObject $security }
+function Assert-NotReparseChain([string] $Path, [string] $Label) {
+    $cursor = [IO.Path]::GetFullPath($Path)
+    while ($cursor -and (Test-Path -LiteralPath $cursor)) { Assert-NotReparse $cursor $Label; $parent = Split-Path -Parent $cursor; if ($parent -eq $cursor) { break }; $cursor = $parent }
+}
+function Resolve-SafePythonPath([string] $Candidate) {
+    if ([string]::IsNullOrWhiteSpace($Candidate)) { return $null }
+    $trimmed = $Candidate.Trim().Trim('"')
+    if ($trimmed -match '(?i)\.(bat|cmd|ps1)$' -or (Split-Path -Leaf $trimmed) -notmatch '(?i)^python(?:\d+(?:\.\d+)*)?\.exe$' -or -not (Test-Path -LiteralPath $trimmed -PathType Leaf)) { return $null }
+    Assert-NotReparseChain $trimmed 'PythonPath'
+    return (Resolve-Path -LiteralPath $trimmed).Path
+}
+function Test-PythonExecutable([string] $Path) { $o=@(& $Path -c "import sys; print(sys.version_info[0])" 2>$null); return ($LASTEXITCODE -eq 0 -and $o.Count -gt 0 -and [string]$o[0] -eq '3') }
+function Test-FfprobeExecutable([string] $Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "FFprobe no existe: $Path" }
+    Assert-NotReparseChain $Path 'FFprobePath'
+    & $Path -version 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "FFprobe no pudo ejecutarse: $Path" }
+}
+function Test-DotEnvParser([string] $Path, [string] $Python, [string] $ExpectedFfprobePath) {
+    $code = "import sys; from dotenv import dotenv_values; d=dotenv_values(sys.argv[1]); req=['GEMINI_API_KEY','GEMINI_MODEL','GROQ_API_KEY','GROQ_TRANSCRIPTION_MODEL','GROQ_CHAT_MODEL','VOICE_FFPROBE_PATH']; ok=all(isinstance(d.get(k),str) and d.get(k).strip() for k in req) and d.get('VOICE_FFPROBE_PATH') == sys.argv[2]; raise SystemExit(0 if ok else 2)"
+    & $Python -c $code $Path $ExpectedFfprobePath 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'La interpretación real de .env mediante python-dotenv falló.' }
+}
+function Set-SddlExact([string] $Path, [string] $Sddl) {
+    if (-not ('IA0368.ConfigureNativeAcl' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace IA0368 { public static class ConfigureNativeAcl {
+    [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern uint SetNamedSecurityInfo(string name, int objectType, uint securityInfo, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);
+} }
+'@
+    }
+    $raw = New-Object Security.AccessControl.RawSecurityDescriptor($Sddl)
+    $ownerBytes = New-Object byte[] $raw.Owner.BinaryLength; $raw.Owner.GetBinaryForm($ownerBytes, 0)
+    $groupBytes = New-Object byte[] $raw.Group.BinaryLength; $raw.Group.GetBinaryForm($groupBytes, 0)
+    $daclBytes = New-Object byte[] $raw.DiscretionaryAcl.BinaryLength; $raw.DiscretionaryAcl.GetBinaryForm($daclBytes, 0)
+    $ownerPtr = [Runtime.InteropServices.Marshal]::AllocHGlobal($ownerBytes.Length); $groupPtr = [Runtime.InteropServices.Marshal]::AllocHGlobal($groupBytes.Length); $daclPtr = [Runtime.InteropServices.Marshal]::AllocHGlobal($daclBytes.Length)
+    try {
+        [Runtime.InteropServices.Marshal]::Copy($ownerBytes, 0, $ownerPtr, $ownerBytes.Length); [Runtime.InteropServices.Marshal]::Copy($groupBytes, 0, $groupPtr, $groupBytes.Length); [Runtime.InteropServices.Marshal]::Copy($daclBytes, 0, $daclPtr, $daclBytes.Length)
+        $flags = [uint32](1 + 2 + 4); if (($raw.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclProtected) -ne 0) { $flags = [uint32]($flags -bor [int64]2147483648) } else { $flags = [uint32]($flags -bor [int64]536870912) }
+        $code = [IA0368.ConfigureNativeAcl]::SetNamedSecurityInfo($Path, 1, $flags, $ownerPtr, $groupPtr, $daclPtr, [IntPtr]::Zero)
+        if ($code -ne 0) { throw (New-Object ComponentModel.Win32Exception([int]$code)).Message }
+    } finally { [Runtime.InteropServices.Marshal]::FreeHGlobal($ownerPtr); [Runtime.InteropServices.Marshal]::FreeHGlobal($groupPtr); [Runtime.InteropServices.Marshal]::FreeHGlobal($daclPtr) }
+}
 function Set-PrivateDirectoryAcl([string] $Path) {
     $acl = Get-Acl -LiteralPath $Path; $acl.SetAccessRuleProtection($true, $false)
     foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRule($rule) }
@@ -96,12 +143,15 @@ function Restore-Original([string] $Path, [string] $Directory, [string] $BackupD
     try { [IO.File]::Replace($restoreTemp, $Path, $replaceBackup, $true); $restoreTemp = $null; Set-SddlExact $Path $Sddl; Assert-ExactState $Path $Bytes $Sddl; Assert-NoBroadAllow $replaceBackup 'Respaldo de restauración' }
     finally { if ($restoreTemp -and (Test-Path -LiteralPath $restoreTemp)) { Remove-Item -LiteralPath $restoreTemp -Force -ErrorAction SilentlyContinue } }
 }
-function Invoke-SimulatedFailure([string] $Point) { if ($SimulationFailure -eq $Point -and ($env:IA0367_TEST_MODE -eq '1' -or $env:IA0365_TEST_MODE -eq '1')) { throw "Fallo simulado en punto controlado: $Point" } }
+function Invoke-SimulatedFailure([string] $Point) { if ($SimulationFailure -eq $Point -and ($env:IA0368_TEST_MODE -eq '1' -or $env:IA0367_TEST_MODE -eq '1' -or $env:IA0365_TEST_MODE -eq '1')) { throw "Fallo simulado en punto controlado: $Point" } }
 
 if (-not (Test-Path -LiteralPath $EnvPath -PathType Leaf)) { throw "No existe .env: $EnvPath" }
 if (-not (Test-Path -LiteralPath $BackupRoot -PathType Container)) { throw "No existe BackupRoot: $BackupRoot" }
-if ($TestOnlyFakeKeys -and $env:IA0365_TEST_MODE -ne '1') { throw 'TestOnlyFakeKeys requiere IA0365_TEST_MODE=1.' }
-Assert-NotReparse $EnvPath 'EnvPath'; Assert-NotReparse $BackupRoot 'BackupRoot'; Assert-NoBroadAllow $EnvPath '.env'; Assert-NoBroadAllow $BackupRoot 'BackupRoot'
+if ($TestOnlyFakeKeys -and $env:IA0365_TEST_MODE -ne '1' -and $env:IA0368_TEST_MODE -ne '1') { throw 'TestOnlyFakeKeys requiere modo de prueba explícito.' }
+Assert-NotReparseChain $EnvPath 'EnvPath'; Assert-NotReparseChain $BackupRoot 'BackupRoot'; Assert-NoBroadAllow $EnvPath '.env'; Assert-NoBroadAllow $BackupRoot 'BackupRoot'
+$resolvedPython = if ([string]::IsNullOrWhiteSpace($PythonPath)) { $cmd=(Get-Command python.exe -ErrorAction Stop).Source; Resolve-SafePythonPath $cmd } else { Resolve-SafePythonPath $PythonPath }
+if (-not $resolvedPython -or -not (Test-PythonExecutable $resolvedPython)) { throw 'NO_VERIFICABLE: Python no está disponible para verificar python-dotenv.' }
+Test-FfprobeExecutable $FfprobePath
 $originalBytes = [IO.File]::ReadAllBytes($EnvPath); $originalSddl = (Get-Acl -LiteralPath $EnvPath).Sddl; $info = Get-TextInfo $originalBytes; $originalContent = Get-TextContent $originalBytes $info; Assert-NoDuplicateEnvKeys $originalContent
 if (-not $PSCmdlet.ShouldProcess($EnvPath, 'Actualizar variables IA con respaldo protegido y reemplazo transaccional')) { return }
 try {
@@ -112,9 +162,9 @@ try {
     [IO.File]::WriteAllText((Join-Path $script:BackupPath 'original.sha256'), (Get-BytesHash $originalBytes), (New-Object Text.UTF8Encoding($false))); [IO.File]::WriteAllText((Join-Path $script:BackupPath 'original.sddl'), $originalSddl, (New-Object Text.UTF8Encoding($false)))
     $gemini = if ($TestOnlyFakeKeys) { 'IA0365_TEST_GEMINI_KEY' } else { Read-SecretText 'GEMINI_API_KEY (entrada oculta)' }; $groq = if ($TestOnlyFakeKeys) { 'IA0365_TEST_GROQ_KEY' } else { Read-SecretText 'GROQ_API_KEY (entrada oculta)' }
     Assert-SafeValue 'GEMINI_API_KEY' $gemini; Assert-SafeValue 'GROQ_API_KEY' $groq
-    $candidate = $originalContent; $candidate = Upsert-EnvLine $candidate 'GEMINI_API_KEY' $gemini; $candidate = Upsert-EnvLine $candidate 'GEMINI_MODEL' 'gemini-2.5-flash'; $candidate = Upsert-EnvLine $candidate 'GROQ_API_KEY' $groq; $candidate = Upsert-EnvLine $candidate 'GROQ_TRANSCRIPTION_MODEL' 'whisper-large-v3-turbo'; $candidate = Upsert-EnvLine $candidate 'GROQ_CHAT_MODEL' 'openai/gpt-oss-20b'; $candidate = Upsert-EnvLine $candidate 'VOICE_FFPROBE_PATH' 'C:\tools\ffprobe\ffprobe.exe'
+    $candidate = $originalContent; $candidate = Upsert-EnvLine $candidate 'GEMINI_API_KEY' $gemini; $candidate = Upsert-EnvLine $candidate 'GEMINI_MODEL' 'gemini-2.5-flash'; $candidate = Upsert-EnvLine $candidate 'GROQ_API_KEY' $groq; $candidate = Upsert-EnvLine $candidate 'GROQ_TRANSCRIPTION_MODEL' 'whisper-large-v3-turbo'; $candidate = Upsert-EnvLine $candidate 'GROQ_CHAT_MODEL' 'openai/gpt-oss-20b'; $candidate = Upsert-EnvLine $candidate 'VOICE_FFPROBE_PATH' $FfprobePath
     Assert-Candidate $originalContent $candidate; $candidateBytes = Get-TextBytes $candidate $info; $candidateHash = Get-BytesHash $candidateBytes
-    $script:TempPath = New-SafeTempFile (Split-Path -Parent $EnvPath) $candidateBytes $originalSddl; Invoke-SimulatedFailure 'BeforeReplace'; $script:ModificationStarted = $true
+    $script:TempPath = New-SafeTempFile (Split-Path -Parent $EnvPath) $candidateBytes $originalSddl; Test-DotEnvParser $script:TempPath $resolvedPython $FfprobePath; Invoke-SimulatedFailure 'BeforeReplace'; $script:ModificationStarted = $true
     $replaceBackup = Join-Path $script:BackupPath 'replace-original.env'; [IO.File]::Replace($script:TempPath, $EnvPath, $replaceBackup, $true); $script:TempPath = $null; Set-SddlExact $EnvPath $originalSddl; Assert-NoBroadAllow $replaceBackup 'replace-original.env'; Invoke-SimulatedFailure 'AfterReplaceBeforeVerify'
     $actualBytes = [IO.File]::ReadAllBytes($EnvPath); if ((Get-BytesHash $actualBytes) -ne $candidateHash) { throw 'La SHA-256 posterior al reemplazo no coincide con el candidato.' }; $actualContent = Get-TextContent $actualBytes $info; Assert-Candidate $originalContent $actualContent; Assert-ExactState $EnvPath $candidateBytes $originalSddl; Invoke-SimulatedFailure 'AfterVerify'
     Write-Output "Variables IA actualizadas con respaldo protegido: $script:BackupPath"; Write-Output 'No se mostraron valores, no se reinició FastAPI_IoT y la ACL original se conservó.'

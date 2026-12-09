@@ -11,7 +11,7 @@ param(
     [string[]] $CaddyLogPath = @(),
     [string] $CaddyAccount = '',
     [string] $AclBackupPath = '',
-    [ValidateSet('None', 'AfterFirstApply')]
+    [ValidateSet('None', 'BeforeApply', 'AfterInheritance', 'AfterBroadRemoval', 'AfterGrant', 'AfterFirstApply')]
     [string] $SimulationFailure = 'None',
     [switch] $Apply,
     [switch] $Restore
@@ -19,6 +19,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $script:BroadSids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-32-546', 'S-1-5-7')
+$script:TaskRunLevel = 'UNKNOWN'
 
 function Get-SidValue($IdentityReference) {
     try { return $IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }
@@ -58,6 +59,15 @@ function Assert-NotReparse([string] $Path, [string] $Label) {
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "$Label es un punto de reanálisis; se aborta." }
     }
 }
+function Assert-NotReparseChain([string] $Path, [string] $Label) {
+    $cursor = [IO.Path]::GetFullPath($Path)
+    while ($cursor -and (Test-Path -LiteralPath $cursor)) {
+        Assert-NotReparse $cursor $Label
+        $parent = Split-Path -Parent $cursor
+        if ($parent -eq $cursor) { break }
+        $cursor = $parent
+    }
+}
 function Assert-SafeBackupDirectory([string] $Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) { throw "No existe el respaldo ACL: $Path" }
     Assert-NotReparse $Path 'AclBackupPath'
@@ -71,6 +81,7 @@ function Assert-SafeBackupDirectory([string] $Path) {
 function Get-TaskSid {
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
     $userId = [string]$task.Principal.UserId
+    $script:TaskRunLevel = [string]$task.Principal.RunLevel
     if ($userId -match '^S-\d-\d+(-\d+)+$') { return $userId }
     if ($userId -match '(?i)^SYSTEM$|^NT AUTHORITY\\SYSTEM$') { return 'S-1-5-18' }
     return Resolve-AccountSid $userId
@@ -78,15 +89,28 @@ function Get-TaskSid {
 function Get-SensitiveDescendants([string] $Root) {
     if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return @() }
     $patterns = @('*.env', '.env*', '*secret*', '*token*', '*credential*', '*password*', 'replace-original.env')
-    $all = @(Get-ChildItem -LiteralPath $Root -Force -Recurse -ErrorAction SilentlyContinue)
+    $all = @(Get-ChildItem -LiteralPath $Root -Force -Recurse -ErrorAction Stop)
     return @($all | Where-Object {
         $name = $_.Name
         @($patterns | Where-Object { $name -like $_ }).Count -gt 0
     } | Select-Object -ExpandProperty FullName)
 }
+function Get-AllDescendants([string] $Root) {
+    if (-not (Test-Path -LiteralPath $Root)) { return @($Root) }
+    Assert-NotReparseChain $Root 'Ruta inventariada'
+    $item = Get-Item -LiteralPath $Root -Force
+    if (-not $item.PSIsContainer) { return @($Root) }
+    $items = @(Get-ChildItem -LiteralPath $Root -Force -Recurse -ErrorAction Stop)
+    foreach ($item in $items) { Assert-NotReparseChain $item.FullName 'Descendiente inventariado' }
+    return @($Root) + @($items | Select-Object -ExpandProperty FullName)
+}
 function Get-InventoryPaths {
-    $paths = @($BackendPath, $EnvPath, $BackupRoot, $LegacyEnvPath) + @($FastApiLogPath) + @($CaddyLogPath)
+    $paths = @(Get-AllDescendants $BackendPath) + @(Get-AllDescendants $BackupRoot) + @($EnvPath, $LegacyEnvPath) + @($FastApiLogPath) + @($CaddyLogPath)
     $paths += @(Get-SensitiveDescendants $BackupRoot)
+    return @($paths | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+}
+function Get-ApplyPaths {
+    $paths = @($BackendPath, $EnvPath, $LegacyEnvPath, $BackupRoot) + @($FastApiLogPath) + @($CaddyLogPath)
     return @($paths | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
 }
 function Write-Result([string] $Check, [string] $Status, [string] $Detail) {
@@ -101,7 +125,7 @@ function Test-PathAcl([string] $Path, [string] $TaskSidValue, [string] $CaddySid
     $broadDeny = @($rules | Where-Object { $_.Sid -in $script:BroadSids -and $_.Type -eq 'Deny' })
     $taskAllow = @($rules | Where-Object { $_.Sid -eq $TaskSidValue -and $_.Type -eq 'Allow' })
     $caddyAllow = @($rules | Where-Object { $_.Sid -eq $CaddySid -and $_.Type -eq 'Allow' })
-    $detail = "path=$Path;type=$(if ($item.PSIsContainer) { 'Directory' } else { 'File' });broadAllow=$($broadAllow.Count);broadDeny=$($broadDeny.Count);inheritanceEnabled=$(-not $acl.AreAccessRulesProtected);taskAllow=$($taskAllow.Count);caddyAllow=$($caddyAllow.Count);effective=NOT_COMPUTED"
+    $detail = "path=$Path;type=$(if ($item.PSIsContainer) { 'Directory' } else { 'File' });broadAllow=$($broadAllow.Count);broadDeny=$($broadDeny.Count);inheritanceEnabled=$(-not $acl.AreAccessRulesProtected);taskAllow=$($taskAllow.Count);caddyAllow=$($caddyAllow.Count);taskRunLevel=$script:TaskRunLevel;effective=NOT_COMPUTED"
     Write-Result 'ACL' 'REQUIERE_REVISION' $detail
 }
 function New-PrivateDirectory([string] $Path) {
@@ -151,26 +175,37 @@ function Add-AllowRule($Acl, [string] $Sid, [string] $Rights, [bool] $Container)
 }
 function Apply-PathAcl([string] $Path, [string] $TaskSidValue, [string] $CaddySid) {
     if (-not (Test-Path -LiteralPath $Path)) { return }
+    Assert-NotReparseChain $Path 'ACL Apply'
     $item = Get-Item -LiteralPath $Path -Force
+    $testMode = ($env:IA0368_TEST_MODE -eq '1' -or $env:IA0367_TEST_MODE -eq '1')
+    if ($SimulationFailure -eq 'BeforeApply' -and $testMode) { throw 'Fallo simulado en punto controlado: BeforeApply' }
     # icacls changes only the DACL and works for an Administrator without
     # requiring SeSecurityPrivilege to carry a SACL from Get-Acl.
     & icacls.exe $Path /inheritance:d /q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "No se pudo desactivar la herencia DACL: $Path" }
+    if ($SimulationFailure -eq 'AfterInheritance' -and $testMode) { throw 'Fallo simulado en punto controlado: AfterInheritance' }
     foreach ($sid in $script:BroadSids) {
         & icacls.exe $Path /remove:g ("*$sid") /q | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "No se pudo retirar Allow amplio $sid de $Path" }
+        if ($SimulationFailure -eq 'AfterBroadRemoval' -and $testMode) { throw 'Fallo simulado en punto controlado: AfterBroadRemoval' }
     }
     $isContainer = [bool]$item.PSIsContainer
-    $grants = @('*S-1-5-18:F', '*S-1-5-32-544:F')
+    $fullRights = if ($isContainer) { '(OI)(CI)F' } else { 'F' }
+    $grants = @()
+    $grants += '*S-1-5-18:' + $fullRights
+    $grants += '*S-1-5-32-544:' + $fullRights
     $isBackend = $Path.TrimEnd('\') -ieq $BackendPath.TrimEnd('\')
     $isEnv = $Path.TrimEnd('\') -ieq $EnvPath.TrimEnd('\')
     $isFastLog = @($FastApiLogPath | ForEach-Object { $_.TrimEnd('\') }) -contains $Path.TrimEnd('\')
     $isCaddyLog = @($CaddyLogPath | ForEach-Object { $_.TrimEnd('\') }) -contains $Path.TrimEnd('\')
-    if ($isBackend -or $isEnv) { $grants += ('*' + $TaskSidValue + ':' + $(if ($isBackend) { 'RX' } else { 'R' })) }
-    if ($isFastLog) { $grants += ('*' + $TaskSidValue + ':AD,WD,WA') }
-    if ($isCaddyLog) { $grants += ('*' + $CaddySid + ':AD,WD,WA') }
-    & icacls.exe $Path /grant:r $grants /q | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "No se pudieron aplicar los permisos explícitos: $Path" }
+    if ($isBackend -or $isEnv) { $grants += ('*' + $TaskSidValue + ':' + $(if ($isBackend -and $isContainer) { '(OI)(CI)RX' } elseif ($isBackend) { 'RX' } else { 'R' })) }
+    if ($isFastLog) { $grants += ('*' + $TaskSidValue + ':' + $(if ($isContainer) { '(OI)(CI)' } else { '' }) + 'AD,WD,WA') }
+    if ($isCaddyLog) { $grants += ('*' + $CaddySid + ':' + $(if ($isContainer) { '(OI)(CI)' } else { '' }) + 'AD,WD,WA') }
+    foreach ($grant in $grants) {
+        & icacls.exe $Path /grant:r $grant /q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "No se pudieron aplicar los permisos explícitos: $Path" }
+    }
+    if ($SimulationFailure -in @('AfterGrant','AfterFirstApply') -and $testMode) { throw "Fallo simulado en punto controlado: $SimulationFailure" }
 }
 function Restore-DaclFromSddl([string] $Path, [string] $Sddl) {
     if (-not ('IA0367.NativeAcl' -as [type])) {
@@ -200,17 +235,23 @@ namespace IA0367 {
 }
 function Restore-Inventory([string] $InventoryPath) {
     Assert-SafeBackupDirectory $InventoryPath
-    $records = @(Import-Csv -LiteralPath (Join-Path $InventoryPath 'acl-inventory.csv'))
+    $inventoryFile = Join-Path $InventoryPath 'acl-inventory.csv'
+    if (-not (Test-Path -LiteralPath $inventoryFile -PathType Leaf)) { throw 'Falta acl-inventory.csv en el respaldo ACL.' }
+    $records = @(Import-Csv -LiteralPath $inventoryFile)
     foreach ($record in @($records | Where-Object { $_.Exists -eq 'True' })) {
         if (-not (Test-Path -LiteralPath $record.Path)) { throw "Falta ruta para restaurar ACL: $($record.Path)" }
         Restore-DaclFromSddl $record.Path $record.SDDL
         if ((Get-Acl -LiteralPath $record.Path).Sddl -ne $record.SDDL) { throw "SDDL no coincide después de restaurar: $($record.Path)" }
+    }
+    foreach ($record in @($records | Where-Object { $_.Exists -eq 'False' })) {
+        if (Test-Path -LiteralPath $record.Path) { throw "Una ruta ausente apareció durante la restauración: $($record.Path)" }
     }
 }
 
 $taskSid = if ([string]::IsNullOrWhiteSpace($TaskSid)) { Get-TaskSid } else { Resolve-AccountSid $TaskSid }
 $caddySid = Resolve-AccountSid $CaddyAccount
 $paths = Get-InventoryPaths
+$applyPaths = Get-ApplyPaths
 foreach ($path in $paths) { Test-PathAcl $path $taskSid $caddySid }
 if (-not $Apply) {
     Write-Result 'ACL_PLAN' 'DIAGNOSTIC_ONLY' 'No se modificaron ACL; el acceso efectivo queda NOT_COMPUTED y requiere validación independiente.'
@@ -229,18 +270,19 @@ if (-not $PSCmdlet.ShouldProcess(($paths -join ', '), 'Aplicar ACL explícitas s
 
 $records = $null
 $appliedCount = 0
+$attemptedPath = $null
 try {
     $records = Save-Inventory $AclBackupPath $paths $taskSid $caddySid
-    foreach ($record in @($records | Where-Object { $_.Exists -eq 'True' })) {
+    foreach ($record in @($records | Where-Object { $_.Exists -eq 'True' -and $applyPaths -contains $_.Path })) {
+        $attemptedPath = $record.Path
         Apply-PathAcl $record.Path $taskSid $caddySid
         $appliedCount++
-        if ($SimulationFailure -eq 'AfterFirstApply' -and $env:IA0367_TEST_MODE -eq '1' -and $appliedCount -eq 1) { throw 'Fallo simulado en punto controlado: AfterFirstApply' }
     }
-    foreach ($path in $paths) { Test-PathAcl $path $taskSid $caddySid }
+    foreach ($path in $applyPaths) { Test-PathAcl $path $taskSid $caddySid }
     Write-Result 'ACL_APPLY' 'REQUIERE_REVISION' 'Cambios aplicados solo a rutas inventariadas; acceso efectivo requiere validación independiente.'
 } catch {
     $failure = $_
-    if ($records -and $appliedCount -gt 0) {
+    if ($records -and ($appliedCount -gt 0 -or $attemptedPath)) {
         try { Restore-Inventory $AclBackupPath; Write-Result 'ACL_PARTIAL_ROLLBACK' 'RESTORED' 'El fallo parcial fue revertido con SDDL del inventario protegido.' }
         catch { throw "Fallo crítico: no se pudo revertir ACL después de un fallo parcial. Original=$($failure.Exception.Message); Restauración=$($_.Exception.Message)" }
     }
