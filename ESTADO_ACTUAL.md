@@ -36,7 +36,7 @@ La implementación local IA-03.5 quedó preparada, pero no se considera desplieg
 
 ## IA-04 — Publicación y cierre
 
-**PENDIENTE.** No se creó remoto ni se hizo push a GitHub. GitHub Pages no fue activado.
+**En curso.** Se sincronizaron localmente las correcciones de frontend, renovación JWT, proveedor Groq predeterminado, documentación y pruebas. El parche del backend principal quedó preparado sin modificar el repositorio externo. Falta crear el commit IA04, hacer push al `origin` existente y verificar GitHub Pages.
 
 ## IA-03.4 — Integración simplificada
 

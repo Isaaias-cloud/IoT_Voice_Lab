@@ -1,3 +1,7 @@
-# Conclusiones académicas — borrador
+# Conclusiones académicas
 
-IoT Voice Lab separa interpretación multimodal, autorización, confirmación humana y transporte IoT. La arquitectura conserva el backend existente, bloquea comandos restringidos y diferencia propuesta, aceptación REST, evento WSS y ejecución física. La validación de proveedores y producción queda condicionada a configuración de claves, disponibilidad del servicio y autorización de escrituras; no se conectó hardware.
+IoT Voice Lab demuestra una integración de IA orientada a seguridad: la voz activa una interpretación, el backend valida una propuesta estructurada y la persona conserva la decisión final. Groq obtuvo el resultado histórico real documentado de 11/11 para las frases semánticas previstas; Gemini se conserva como alternativa, aunque su cuota gratuita no está garantizada.
+
+La solución mantiene separados el frontend estático, el backend IoT existente, la interpretación semántica, la confirmación y el transporte WSS. El modelo no recibe herramientas ni puede ejecutar movimientos. El modo local permite practicar sin API, RDS, WSS ni hardware.
+
+La evidencia disponible no incluye pruebas físicas, audio real desde celular ni movimientos en hardware. Esas limitaciones se declaran explícitamente para que los resultados académicos no se confundan con una certificación física o una nueva prueba de producción.

@@ -34,6 +34,7 @@ const api = new ApiClient({
   },
 });
 const session = new AuthSession({ api, onChange: () => {} });
+api.onUnauthorized = () => session.refresh();
 const ai = new VoiceAiClient({ token: () => session.accessToken, enabled: false });
 const simulation = new SimulationAdapter({
   onLifecycle: result => {
@@ -65,12 +66,20 @@ function setWakeUi({ state, mode, reason } = {}) {
   $('wake-btn').textContent = wakeWord?.enabled ? '⏹ Deshabilitar escucha' : '🎙 Habilitar escucha';
 }
 
+function updateProviderUi() {
+  $('provider-warning').textContent = $('provider').value === 'gemini'
+    ? 'Gemini es alternativo; su disponibilidad gratuita no está garantizada.'
+    : 'Groq es el proveedor predeterminado.';
+}
+
 function showApp(label) {
   $('auth-screen').classList.add('d-none');
   $('app-screen').classList.remove('d-none');
   $('user-label').textContent = label;
   $('vehicle-label').textContent = localMode ? 'Simulación local: no se envían comandos.' : `Vehículo seleccionado: ${selectedVehicle}`;
   controller = new CommandController({ api, simulation, catalog, vehicleId: selectedVehicle, getState: () => ({ armed, remote, deviceConnected }), log });
+  $('provider').value = CONFIG.defaultProvider;
+  updateProviderUi();
   setWakeUi({ state: WAKE_STATES.DISABLED, mode: 'manual' });
 }
 
@@ -207,7 +216,7 @@ $('clear-log-btn').addEventListener('click', () => log.clear());
 $('logout-btn').addEventListener('click', async () => { wakeWord.disable(); ws.disconnect(); await session.logout(); location.reload(); });
 $('remote-mode').addEventListener('change', event => { remote = event.target.checked && !localMode; api.enabled = !localMode; ai.enabled = !localMode; $('device-status').textContent = remote ? 'Dispositivo: se requiere verificación remota' : 'Dispositivo: sin transporte remoto'; if (remote) ws.connect(); else ws.disconnect(); });
 $('arm-control').addEventListener('change', event => { armed = event.target.checked && !deviceConnected; if (deviceConnected) event.target.checked = false; });
-$('provider').addEventListener('change', () => log.add('info', 'Proveedor seleccionado', { provider: $('provider').value }));
+$('provider').addEventListener('change', () => { updateProviderUi(); log.add('info', 'Proveedor seleccionado', { provider: $('provider').value }); });
 $('command-mode').addEventListener('change', event => { if (event.target.value === 'direct') log.add('warn', 'Control directo habilitado; requiere escucha explícita y armado.'); $('confirm-btn').disabled = event.target.value === 'direct' || !controller?.pending?.valido; });
 $('vehicle-select').addEventListener('change', async event => { if (localMode) return; try { selectedVehicle = Number(event.target.value); catalog = createCatalog(await api.catalog(selectedVehicle), selectedVehicle); controller.setCatalog(catalog); ws.setVehicle(selectedVehicle); $('vehicle-label').textContent = `Vehículo seleccionado: ${selectedVehicle}`; } catch (error) { log.add('error', 'No se pudo cambiar el vehículo', { error: error.message }); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && wakeWord.enabled) { wakeWord.disable(); $('recording-status').textContent = 'Escucha deshabilitada al ocultar la página.'; } });

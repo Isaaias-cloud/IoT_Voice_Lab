@@ -48,7 +48,8 @@
             <p class="text-secondary small">Activa el micrófono explícitamente. La escucha del navegador no envía audio continuo a Gemini/Groq; el modo manual graba una sola frase completa.</p>
             <div class="toolbar d-flex flex-wrap gap-2 align-items-center">
               <label for="provider" class="visually-hidden">Proveedor</label>
-              <select id="provider" class="form-select form-select-sm w-auto"><option value="gemini">Gemini</option><option value="groq">Groq</option></select>
+              <select id="provider" class="form-select form-select-sm w-auto"><option value="groq" selected>Groq (predeterminado)</option><option value="gemini">Gemini (alternativo)</option></select>
+              <span id="provider-warning" class="small text-warning" role="status">Groq es el proveedor predeterminado.</span>
               <button id="wake-btn" class="btn btn-primary" type="button">🎙 Habilitar escucha</button>
               <button id="record-btn" class="btn btn-outline-light" type="button">Grabar frase completa</button>
               <button id="cancel-record-btn" class="btn btn-outline-secondary" type="button" disabled>Cancelar</button>
