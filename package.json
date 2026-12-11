@@ -1,9 +1,21 @@
 {
   "name": "iot-voice-lab",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check assets/js/app.js"
-  }
+    "check": "node --check assets/js/app.js",
+    "pack:check": "node scripts/verify-package.mjs"
+  },
+  "exports": {
+    ".": "./assets/js/voice-module.js"
+  },
+  "files": [
+    "assets",
+    "docs/dt06.2-c-consumo-modulo.md",
+    "index.html",
+    "README.md",
+    "package.json"
+  ]
 }
